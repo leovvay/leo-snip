@@ -6,6 +6,7 @@ struct CommandLineRunner {
     let options: CommandLineOptions
 
     func run() async -> Int32 {
+        if let action = options.loginItem { return LoginItemCommand.run(action) }
         guard let resources = BundledResources.locate() else {
             err("helper files not found: run the binary inside \"OCR Hotkey.app\" (scripts/build.sh)")
             return 3

@@ -85,6 +85,7 @@ BIN="build/OCR Hotkey.app/Contents/MacOS/OCRHotkey"
 "$BIN" --files-from paths.txt --json        # batch, one resident helper; --passes N repeats the list
 "$BIN" --warmup --json                      # start-up only: time to ready
 "$BIN" --files-from paths.txt --json --dump-records /tmp/rec   # also write vision.jsonl / rapid.jsonl
+"$BIN" --login-item status|on|off           # "Launch at Login" for this copy of the app, without the menu
 ```
 
 `--json` prints one line per image (`type: result`, `engine`: `hybrid` | `vision-only` | `rapid-only` | `none`,
