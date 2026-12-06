@@ -5,17 +5,17 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>OCRHotkey</string>
+    <string>LeoSnip</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>local.leovvay.ocrhotkey</string>
+    <string>local.leovvay.leosnip</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>OCR Hotkey</string>
+    <string>Leo Snip</string>
     <key>CFBundleDisplayName</key>
-    <string>OCR Hotkey</string>
+    <string>Leo Snip</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -26,6 +26,17 @@
     <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
+    <!-- For the resident agent only (child processes get them removed, see AppInfo.childEnvironment): the
+         allocator gives freed memory back instead of keeping it for speed, and dispatch takes its small blocks
+         from that allocator instead of a pool of its own. Both are unofficial switches; without them the agent
+         is simply about 2 MB larger. -->
+    <key>LSEnvironment</key>
+    <dict>
+        <key>MallocSpaceEfficient</key>
+        <string>1</string>
+        <key>LIBDISPATCH_CONTINUATION_ALLOCATOR</key>
+        <string>0</string>
+    </dict>
     <key>LSArchitecturePriority</key>
     <array>
         <string>arm64</string>

@@ -1,4 +1,4 @@
-"""OCR Hotkey resident helper: RapidOCRLite + the frozen hybrid-B merge.
+"""Leo Snip resident helper: RapidOCRLite + the frozen hybrid-B merge.
 
 Run by the app with the venv python:
     <venv>/bin/python -I -B -u ocr_helper.py [--warmup <image>]

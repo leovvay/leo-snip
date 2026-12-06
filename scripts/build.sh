@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds build/OCR Hotkey.app (release, arm64, ad-hoc signed).
+# Builds build/Leo Snip.app (release, arm64, ad-hoc signed).
 #
 #   scripts/build.sh
 #
@@ -10,9 +10,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-BUNDLE_ID="local.leovvay.ocrhotkey"
+BUNDLE_ID="local.leovvay.leosnip"
 MERGE_SHA256="5738bef6ead5789983b42b24213e91866f92962e5568de526a023bd517ec3eb2"
-APP="$ROOT/build/OCR Hotkey.app"
+APP="$ROOT/build/Leo Snip.app"
 
 GOT="$(/usr/bin/shasum -a 256 Resources/helper/hybrid_B.py | /usr/bin/cut -d' ' -f1)"
 if [ "$GOT" != "$MERGE_SHA256" ]; then
@@ -21,18 +21,18 @@ if [ "$GOT" != "$MERGE_SHA256" ]; then
 fi
 
 swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/OCRHotkey"
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/LeoSnip"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/helper"
-cp "$BIN" "$APP/Contents/MacOS/OCRHotkey"
+cp "$BIN" "$APP/Contents/MacOS/LeoSnip"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/helper/ocr_helper.py Resources/helper/hybrid_B.py Resources/helper/requirements.txt \
     "$APP/Contents/Resources/helper/"
 cp Resources/warmup.png "$APP/Contents/Resources/warmup.png"
 cp Resources/Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp scripts/setup-venv.sh "$APP/Contents/Resources/setup-venv.sh"
-chmod 755 "$APP/Contents/MacOS/OCRHotkey" "$APP/Contents/Resources/setup-venv.sh"
+chmod 755 "$APP/Contents/MacOS/LeoSnip" "$APP/Contents/Resources/setup-venv.sh"
 
 /usr/bin/codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 /usr/bin/codesign --verify --strict "$APP"

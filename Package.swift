@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "OCRHotkey",
+    name: "LeoSnip",
     platforms: [.macOS(.v26)],
     targets: [
         .executableTarget(
-            name: "OCRHotkey",
-            path: "Sources/OCRHotkey",
+            name: "LeoSnip",
+            path: "Sources/LeoSnip",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
