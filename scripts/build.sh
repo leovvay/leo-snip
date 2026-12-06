@@ -30,6 +30,7 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/helper/ocr_helper.py Resources/helper/hybrid_B.py Resources/helper/requirements.txt \
     "$APP/Contents/Resources/helper/"
 cp Resources/warmup.png "$APP/Contents/Resources/warmup.png"
+cp Resources/Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp scripts/setup-venv.sh "$APP/Contents/Resources/setup-venv.sh"
 chmod 755 "$APP/Contents/MacOS/OCRHotkey" "$APP/Contents/Resources/setup-venv.sh"
 

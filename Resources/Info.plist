@@ -6,6 +6,8 @@
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>OCRHotkey</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>local.leovvay.ocrhotkey</string>
     <key>CFBundleInfoDictionaryVersion</key>

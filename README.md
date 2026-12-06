@@ -105,6 +105,7 @@ Sources/OCRHotkey/
   CLI/          file mode
   Support/      identity, logging, preferences
 Resources/      Info.plist, warm-up sample image, helper/ (ocr_helper.py, hybrid_B.py, requirements.txt)
+                Icon/ (AppIcon.icns goes into the bundle; AppIcon.svg and AppIcon-1024.png are its sources)
 scripts/        build.sh, setup-venv.sh
 ```
 
