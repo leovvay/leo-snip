@@ -10,7 +10,7 @@
 
 | | Measured | Conditions |
 | --- | --- | --- |
-| **Fast** | **119 ms** to recognize a whole Retina screen | median of 48 runs, p90 145 ms, engines loaded |
+| **Fast** | **119 ms** to recognize a screenshot | median of 48 runs on mostly whole Retina screens, p90 145 ms, engines loaded |
 | **Accurate** | **1.81 %** character error rate, against 3.17 % for Apple Vision alone | mean over 119 held-out synthetic screenshots, whitespace ignored: 43 % lower |
 | **Light** | **4-5 MB, 0 % CPU, 0 wake-ups** while idle | menu-bar icon hidden; about 9 MB with the icon shown (the default). The app is 1.9 MB |
 
@@ -30,7 +30,7 @@ English and know the Ukrainian letters too; Apple Vision runs with ru-RU + en-US
 ### Fast
 
 Both engines read the same pixels at the same time, so a capture costs what the slower engine costs: Apple Vision took
-118 ms (median), RapidOCRLite 68 ms, and merging the two readings 0.6 ms. End to end that is a median of 119 ms, p90
+118 ms (median), RapidOCRLite 68 ms, and merging the two readings 0.6 ms. Per image that is a median of 119 ms, p90
 145 ms and a worst case of 160 ms over 48 runs, on images that are mostly whole Retina screens of 5.1-5.9 megapixels,
 larger than a typical region capture. One real capture through the shortcut (892 characters) took 137.4 ms.
 
