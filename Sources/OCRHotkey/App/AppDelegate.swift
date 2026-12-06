@@ -15,8 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let resources = BundledResources.locate() else {
             let alert = NSAlert()
-            alert.messageText = "OCR Hotkey повреждён"
-            alert.informativeText = "В приложении нет файлов помощника. Соберите его заново: scripts/build.sh"
+            alert.messageText = "OCR Hotkey is damaged"
+            alert.informativeText = "The app is missing its helper files. Rebuild it with scripts/build.sh"
             alert.runModal()
             NSApp.terminate(nil)
             return

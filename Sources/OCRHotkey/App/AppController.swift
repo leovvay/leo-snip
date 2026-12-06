@@ -60,7 +60,7 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
         if !preferences.skipScreenRecordingCheck, !ScreenRecordingPermission.isGranted,
            !ScreenRecordingPermission.request() {
             Log.capture.notice("no Screen Recording permission")
-            hud.show("Нужен доступ к записи экрана.\nРазрешите его в Системных настройках\nи перезапустите OCR Hotkey.", duration: 5)
+            hud.show("Screen Recording access is required.\nAllow it in System Settings\nand restart OCR Hotkey.", duration: 5)
             return
         }
 
@@ -71,7 +71,7 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
             return
         case .failed(let reason):
             Log.capture.error("capture failed: \(reason, privacy: .public)")
-            hud.show("Не удалось сделать снимок области", duration: 2.5)
+            hud.show("Couldn't capture the region", duration: 2.5)
             return
         case .captured(let url, let ms):
             file = url
@@ -79,7 +79,7 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
         }
 
         if !recognition.isReady {
-            hud.show("Прогрев моделей, подождите…", duration: nil)
+            hud.show("Warming up models, please wait…", duration: nil)
         }
         let result = await recognition.recognize(imageAt: file)
         try? FileManager.default.removeItem(at: file)
@@ -105,18 +105,18 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
             """)
 
         guard found else {
-            hud.show("Текст не найден", duration: 1.5)
+            hud.show("No text found", duration: 1.5)
             return
         }
-        var message = "Скопировано: \(RussianPlural.characters(copied))"
+        var message = "Copied: \(CharacterCount.characters(copied))"
         switch result.engine {
         case .hybrid, .none:
             hud.show(message, duration: 1.5)
         case .visionOnly:
-            message += "\nRapidOCRLite недоступен — только Vision"
+            message += "\nRapidOCRLite unavailable — Vision only"
             hud.show(message, duration: 3)
         case .rapidOnly:
-            message += "\nVision недоступен — только RapidOCRLite"
+            message += "\nVision unavailable — RapidOCRLite only"
             hud.show(message, duration: 3)
         }
     }
@@ -153,7 +153,7 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
     func menuCopyLastResult() {
         guard let lastText else { return }
         let count = copyToPasteboard(lastText)
-        hud.show("Скопировано: \(RussianPlural.characters(count))", duration: 1.5)
+        hud.show("Copied: \(CharacterCount.characters(count))", duration: 1.5)
     }
 
     func menuToggleJoinLines() {
@@ -166,7 +166,7 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
             try loginItem.setEnabled(!loginItem.isEnabled)
         } catch {
             Log.app.error("login item change failed: \(error.localizedDescription, privacy: .public)")
-            hud.show("Не удалось изменить запуск при входе", duration: 3)
+            hud.show("Couldn't change launch at login", duration: 3)
         }
         menu?.refresh()
     }
@@ -186,13 +186,13 @@ final class AppController: StatusMenuDelegate, SettingsDelegate {
 
     func settingsApply(hotkey combo: HotkeyCombo) -> String? {
         if combo.isSystemScreenshotShortcut {
-            return "⇧⌘3, ⇧⌘4 и ⇧⌘5 — системные снимки экрана, их занимать нельзя."
+            return "⇧⌘3, ⇧⌘4 and ⇧⌘5 are system screenshot shortcuts and can't be used."
         }
-        guard combo.hasCommandModifier else { return "Добавьте ⌘, ⌃ или ⌥." }
-        guard combo.isAllowed else { return "Эту клавишу использовать нельзя." }
+        guard combo.hasCommandModifier else { return "Add ⌘, ⌃ or ⌥." }
+        guard combo.isAllowed else { return "This key can't be used." }
         guard registerHotkey(combo) else {
             registerHotkey(preferences.hotkey)
-            return "Система не дала зарегистрировать это сочетание."
+            return "The system refused to register this shortcut."
         }
         preferences.hotkey = combo
         return nil

@@ -71,23 +71,23 @@ final class HybridRecognitionService: TextRecognitionService {
 
         var helperError: String?
         if !installer.isInstalled {
-            status = .settingUp("создание окружения")
+            status = .settingUp("creating environment")
             let i0 = clock.now
             do {
                 try await installer.install { step in
                     Task { @MainActor in
                         guard case .settingUp = self.status else { return }  // late progress after the install ended
                         switch step {
-                        case .venv: self.status = .settingUp("создание окружения")
-                        case .packages: self.status = .settingUp("загрузка пакетов")
-                        case .verify: self.status = .settingUp("проверка")
+                        case .venv: self.status = .settingUp("creating environment")
+                        case .packages: self.status = .settingUp("downloading packages")
+                        case .verify: self.status = .settingUp("verifying")
                         case .done: break
                         }
                     }
                 }
                 timings.venvInstall = milliseconds(clock.now - i0)
             } catch {
-                helperError = "не удалось создать окружение: \(error)"
+                helperError = "couldn't create environment: \(error)"
                 Log.helper.error("venv setup failed: \(String(describing: error), privacy: .public)")
             }
         }
@@ -100,7 +100,7 @@ final class HybridRecognitionService: TextRecognitionService {
                 timings.helper = info
                 timings.helperReady = milliseconds(clock.now - h0)
             } else {
-                helperError = await supervisor.lastError ?? "помощник не запустился"
+                helperError = await supervisor.lastError ?? "helper failed to start"
             }
         }
         timings.visionWarm = await visionWarm.value

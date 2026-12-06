@@ -10,7 +10,7 @@ protocol SettingsDelegate: AnyObject {
     func settingsRecording(_ recording: Bool)
 }
 
-/// «Настройки…»: the shortcut field.
+/// "Settings…": the shortcut field.
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private weak var delegate: SettingsDelegate?
@@ -21,7 +21,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.delegate = delegate
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 150),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Настройки OCR Hotkey"
+        window.title = "OCR Hotkey Settings"
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -47,11 +47,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func buildContent(in window: NSWindow) {
-        let title = NSTextField(labelWithString: "Сочетание клавиш:")
-        let reset = NSButton(title: "По умолчанию", target: self, action: #selector(resetToDefault))
+        let title = NSTextField(labelWithString: "Keyboard shortcut:")
+        let reset = NSButton(title: "Default", target: self, action: #selector(resetToDefault))
         reset.toolTip = HotkeyCombo.default.displayString
         let hint = NSTextField(wrappingLabelWithString:
-            "Нажмите на поле и введите сочетание с ⌘, ⌃ или ⌥. ⇧⌘3, ⇧⌘4 и ⇧⌘5 оставлены системе.")
+            "Click the field and press a shortcut that includes ⌘, ⌃ or ⌥. ⇧⌘3, ⇧⌘4 and ⇧⌘5 are reserved by the system.")
         hint.textColor = .secondaryLabelColor
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         message.textColor = .systemRed

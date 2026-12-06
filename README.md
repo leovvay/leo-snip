@@ -23,17 +23,17 @@ Recording, remove the old "OCR Hotkey" entry if it is stale, add the new one, re
 
 ## First run
 
-1. Open `OCR Hotkey.app`. A viewfinder icon appears in the menu bar; the status line reads «Прогрев…» until both
+1. Open `OCR Hotkey.app`. A viewfinder icon appears in the menu bar; the status line reads "Warming up…" until both
    engines are loaded (first launch of a new build: about 25-30 s while Vision compiles its model; later launches:
-   under a second). If the helper venv is missing it is created first («Установка окружения…»).
+   under a second). If the helper venv is missing it is created first ("Setting up environment…").
 2. Press ⌃⇧⌘2. The first time macOS asks for Screen Recording: allow it in System Settings and relaunch the app.
-3. Press ⌃⇧⌘2 again, drag a region (Escape cancels). The HUD near the cursor says «Скопировано: N символов» and
+3. Press ⌃⇧⌘2 again, drag a region (Escape cancels). The HUD near the cursor says "Copied: N characters" and
    the text is on the clipboard.
-4. To move to ⇧⌘2: free that shortcut in OhMyShot, then «Настройки…» in the menu and press ⇧⌘2 in the shortcut
+4. To move to ⇧⌘2: free that shortcut in OhMyShot, then "Settings…" in the menu and press ⇧⌘2 in the shortcut
    field. ⇧⌘3, ⇧⌘4 and ⇧⌘5 are refused: they belong to the system.
 
-Menu: «Распознать область», «Скопировать последний результат», status line, «Склеивать строки» (join wrapped
-lines with spaces, off by default), «Настройки…», «Запускать при входе», «Выход».
+Menu: "Recognize Region", "Copy Last Result", status line, "Join Lines" (join wrapped
+lines with spaces, off by default), "Settings…", "Launch at Login", "Quit".
 
 Defaults (domain `local.leovvay.ocrhotkey`): `hotkeyKeyCode` (virtual key code, default 19 = "2"),
 `hotkeyModifiers` (Carbon mask: ⌘ 256, ⇧ 512, ⌥ 2048, ⌃ 4096; default 4864), `joinLines` (bool),
@@ -55,7 +55,7 @@ hotkey (Carbon RegisterEventHotKey)
 - If the helper dies it is restarted once and the capture is repeated on the new process. If RapidOCRLite is
   unavailable (no venv, helper refuses to start, second death), the capture returns Vision-only text and the HUD
   says so. There is no `.fast` Vision fallback: it cannot read Cyrillic.
-- A capture during warm-up waits for the engines (the HUD says «Прогрев моделей, подождите…»).
+- A capture during warm-up waits for the engines (the HUD says "Warming up models, please wait…").
 - Logging: `log stream --level info --predicate 'subsystem == "local.leovvay.ocrhotkey"'`. Per capture:
   `capture_ms vision_ms rapid_ms merge_ms total_ms engine chars`. The recognized text is never logged.
 

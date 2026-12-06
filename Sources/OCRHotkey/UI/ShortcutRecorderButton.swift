@@ -48,7 +48,7 @@ final class ShortcutRecorderButton: NSButton {
         } else {
             window?.makeFirstResponder(self)
             isRecording = true
-            onMessage?("Нажмите сочетание клавиш. Esc — отмена.")
+            onMessage?("Press a shortcut. Esc cancels.")
         }
     }
 
@@ -83,6 +83,6 @@ final class ShortcutRecorderButton: NSButton {
     }
 
     private func updateTitle() {
-        title = isRecording ? "Нажмите сочетание…" : (combo?.displayString ?? "—")
+        title = isRecording ? "Press shortcut…" : (combo?.displayString ?? "—")
     }
 }

@@ -23,13 +23,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private weak var delegate: StatusMenuDelegate?
 
-    private let recognizeItem = NSMenuItem(title: "Распознать область", action: #selector(recognize), keyEquivalent: "")
-    private let copyLastItem = NSMenuItem(title: "Скопировать последний результат", action: #selector(copyLast), keyEquivalent: "")
+    private let recognizeItem = NSMenuItem(title: "Recognize Region", action: #selector(recognize), keyEquivalent: "")
+    private let copyLastItem = NSMenuItem(title: "Copy Last Result", action: #selector(copyLast), keyEquivalent: "")
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let joinLinesItem = NSMenuItem(title: "Склеивать строки", action: #selector(toggleJoinLines), keyEquivalent: "")
-    private let settingsItem = NSMenuItem(title: "Настройки…", action: #selector(openSettings), keyEquivalent: "")
-    private let loginItem = NSMenuItem(title: "Запускать при входе", action: #selector(toggleLogin), keyEquivalent: "")
-    private let quitItem = NSMenuItem(title: "Выход", action: #selector(quit), keyEquivalent: "")
+    private let joinLinesItem = NSMenuItem(title: "Join Lines", action: #selector(toggleJoinLines), keyEquivalent: "")
+    private let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: "")
+    private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    private let quitItem = NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "")
 
     init(delegate: StatusMenuDelegate) {
         self.delegate = delegate
@@ -73,10 +73,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     static func title(for status: RecognitionStatus) -> String {
         switch status {
-        case .starting, .warming: return "Прогрев…"
-        case .settingUp(let step): return "Установка окружения: \(step)…"
-        case .ready: return "Готово"
-        case .helperError: return "Ошибка помощника — только Vision"
+        case .starting, .warming: return "Warming up…"
+        case .settingUp(let step): return "Setting up environment: \(step)…"
+        case .ready: return "Ready"
+        case .helperError: return "Helper error — Vision only"
         }
     }
 
