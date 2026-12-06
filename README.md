@@ -1,170 +1,297 @@
-# Leo Snip
+<p align="center"><img src="icon.png" width="128" alt="Leo Snip icon"></p>
 
-Personal macOS menu-bar utility: press a hotkey, select a screen region, get the text in the clipboard.
-Recognition is a hybrid of RapidOCRLite (lite, PP-OCRv6 + Indra weights) and Apple Vision, merged by the
-"hybrid-B" rules that won a 200-screenshot benchmark (Russian/English/Ukrainian screens).
+<h1 align="center">Leo Snip</h1>
 
-macOS 26+, Apple Silicon. Offline: nothing is sent anywhere. The only download is the one-time creation of the
-Python environment for RapidOCRLite.
+<p align="center">
+  <b>Press a shortcut, drag a region, paste the text.</b><br>
+  Offline screen OCR for macOS. Two engines read every capture at the same time,<br>
+  and only a few megabytes stay in memory between bursts of captures.
+</p>
 
-## Build and install
+| | Measured | Conditions |
+| --- | --- | --- |
+| **Fast** | **119 ms** to recognize a whole Retina screen | median of 48 runs, p90 145 ms, engines loaded |
+| **Accurate** | **1.81 %** character error rate, against 3.17 % for Apple Vision alone | mean over 119 held-out synthetic screenshots, whitespace ignored: 43 % lower |
+| **Light** | **4-5 MB, 0 % CPU, 0 wake-ups** while idle | menu-bar icon hidden; about 9 MB with the icon shown (the default). The app is 1.9 MB |
+
+<sub>Speed and memory: MacBook Pro, Apple M5 Max, macOS 27.2.1, release build. Accuracy: an internal benchmark on synthetic
+screenshots with machine-generated ground truth; its corpus is not published, and Apple Vision alone was the better reader
+on 37 of the 119. How everything was measured, and what was not: <a href="docs/benchmarks.md">docs/benchmarks.md</a>.</sub>
+
+**[Install](#install)** · [First run](#first-run-and-permissions) · [Daily use](#daily-use) ·
+[How it works](#how-it-works) · [Measurements](docs/benchmarks.md) · [Reference](docs/reference.md) ·
+[Known limits](#known-limits)
+
+Leo Snip is a menu-bar utility for Apple Silicon Macs (macOS 26 or later), built from source. It works offline: the
+only network access is creating the Python environment for one of the engines, the screenshot is deleted right after
+recognition, and the recognized text is never logged. Its merge rules were built for screens that mix Russian and
+English and know the Ukrainian letters too; Apple Vision runs with ru-RU + en-US.
+
+### Fast
+
+Both engines read the same pixels at the same time, so a capture costs what the slower engine costs: Apple Vision took
+118 ms (median), RapidOCRLite 68 ms, and merging the two readings 0.6 ms. End to end that is a median of 119 ms, p90
+145 ms and a worst case of 160 ms over 48 runs, on images that are mostly whole Retina screens of 5.1-5.9 megapixels,
+larger than a typical region capture. One real capture through the shortcut (892 characters) took 137.4 ms.
+
+The engines are not kept in memory for this. They start when you press the shortcut and load while you drag the
+region: 260-325 ms from nothing to both engines ready in file mode, plus the launch of a worker process in the app.
+These figures are recognition and engine start; the whole path from releasing the mouse to text on the clipboard was
+not timed separately. [Speed details](docs/benchmarks.md#speed)
+
+### Accurate
+
+Every capture is read twice, by RapidOCRLite and by Apple Vision, and a fixed set of rules (`hybrid_B.py`: plain
+rules, not a model) merges the two readings. Where the engines disagree it repairs Cyrillic/Latin look-alike letters,
+digit/letter twins such as 0/O, dash variants, braces and the spacing around punctuation.
+
+On 119 held-out synthetic screenshots the merge had a mean character error rate of 1.81 % (whitespace ignored),
+against 2.32 % for RapidOCRLite alone and 3.17 % for Apple Vision alone. It copied 94.9 % of the links, e-mail
+addresses, hashes and file paths exactly, against 91.7 % and 90.2 %. It is not better everywhere: Apple Vision alone
+was the better reader on 37 of the 119 screenshots, and the medians are closer (1.146 % against 1.481 %). The
+benchmark is internal, AI agents generated its ground truth, and the corpus is not published.
+[Method and limits](docs/benchmarks.md#accuracy)
+
+### Light
+
+Leo Snip is two kinds of process, and only one of them stays. The resident agent holds the global shortcut and the
+menu-bar item. With the icon hidden it never starts AppKit: 4.0 MB after launch and 5.2 MB after a session of
+captures, 2-3 threads, 0.0 % CPU and 0 wake-ups over a 5 s sample, no timers. With the icon shown, the default, it is
+about 9 MB.
+
+Everything heavy lives in worker processes that start with a capture and exit 30 s (default) after the last one: an
+engine worker of about 26 MB and a Python helper of about 118 MB. The app is a 1.14 MB executable in a 1.9 MB bundle
+with zero SwiftPM dependencies; the Python environment is created separately and is not counted in that. For scale,
+the earlier single-process design of this same app kept about 167 MB resident for as long as it ran.
+[Footprint details](docs/benchmarks.md#background-footprint)
+
+## Install
+
+Leo Snip is built from source. You need:
+
+- macOS 26 or later on Apple Silicon (the build is arm64 only). macOS 26 and Swift 6.2 are the declared minimums; the
+  timings and footprints in this README come from a build run on macOS 27.2.1.
+- Xcode command line tools with Swift 6.2 or later: `xcode-select --install`, then check `swift --version`. An older
+  toolchain refuses `Package.swift` (swift-tools-version 6.2, macOS 26).
+- [uv](https://docs.astral.sh/uv/) at `~/.local/bin/uv`. The standalone installer puts it there by default (unless
+  `UV_INSTALL_DIR`, `XDG_BIN_HOME` or `XDG_DATA_HOME` is set): `curl -LsSf https://astral.sh/uv/install.sh | sh`.
 
 ```sh
-scripts/build.sh                       # -> build/Leo Snip.app (release, ad-hoc signed)
-scripts/setup-venv.sh                  # optional: create the helper venv now instead of on first launch
+git clone https://github.com/leovvay/leo-snip.git
+cd leo-snip
+scripts/build.sh                  # builds build/Leo Snip.app (release, arm64, ad-hoc signed)
+scripts/setup-venv.sh             # optional: create the Python environment now and see any error here
+mkdir -p ~/Applications
 ditto "build/Leo Snip.app" ~/Applications/"Leo Snip.app"
+open ~/Applications/"Leo Snip.app"
 ```
 
-Requirements: Xcode command line tools (Swift 6.2+) and [uv](https://docs.astral.sh/uv/) at `~/.local/bin/uv`.
+**What is downloaded.** The RapidOCRLite engine runs in a Python environment at
+`~/Library/Application Support/leo-snip/venv`. Creating it is the only network access Leo Snip needs: uv downloads a
+managed Python 3.12 build (from GitHub) if none is installed, then the hash-pinned wheels in
+`Resources/helper/requirements.txt` from PyPI: `rapidocrlite` 5.0.0a17, which carries the OCR model weights, `numpy`,
+`pillow`, `pyyaml`, `requests`, `tqdm`, `certifi`, `charset-normalizer`, `idna` and `urllib3`. The app does this on
+first launch if `scripts/setup-venv.sh` has not; once the environment exists the app does not need uv at all, until a
+later build ships a changed `requirements.txt`. `rapidocrlite` 5.0.0a17 is an alpha release of a separate PyPI project
+(its import name is `rapidocr`); if that release is withdrawn, setup fails for new installs.
 
-The app is signed ad hoc (`codesign -s -`), with no keychain identity. Every rebuild has a new code hash, so after
-a rebuild macOS may ask for Screen Recording again: System Settings > Privacy & Security > Screen & System Audio
-Recording, remove the old "Leo Snip" entry if it is stale, add the new one, relaunch.
+**uv somewhere else, or behind a proxy?** The in-app setup looks only at `~/.local/bin/uv`. It runs with a minimal
+environment (`HOME`, `PATH=/usr/bin:/bin`, `TMPDIR`, `LANG`) and does not read `UV`, so a uv from Homebrew, pip or
+cargo is not found, and proxy, package-index and certificate variables from your shell do not reach it either. Either
+link uv there, or build the environment from a shell before the first launch (the script honours `UV` and keeps your
+shell's environment, so use this form behind a proxy or a private index):
 
-## First run
+```sh
+mkdir -p ~/.local/bin && ln -sf "$(command -v uv)" ~/.local/bin/uv
+# or
+UV="$(command -v uv)" scripts/setup-venv.sh
+```
 
-1. Open `Leo Snip.app`. A viewfinder icon appears in the menu bar. The first launch of a build brings both engines
-   up once ("Warming up…"; the very first time about 25-30 s while Vision compiles its model, and if the helper
-   venv is missing it is created first, "Setting up environment…"), then lets them go again. Later launches load
-   nothing: the status line reads "Ready — engines start with a capture".
-2. Press ⌃⇧⌘2. The first time macOS asks for Screen Recording: allow it in System Settings and relaunch the app.
-3. Press ⌃⇧⌘2 again, drag a region (Escape cancels). The HUD near the cursor says "Copied: N characters" and
-   the text is on the clipboard.
-4. To move to ⇧⌘2: free that shortcut in OhMyShot, then "Settings…" in the menu and press ⇧⌘2 in the shortcut
-   field. ⇧⌘3, ⇧⌘4 and ⇧⌘5 are refused: they belong to the system.
+`scripts/setup-venv.sh --venv DIR` deletes `DIR` before it rebuilds it. Point it only at a venv directory.
 
-Menu: "Recognize Region", "Copy Last Result", status line, "Join Lines" (join wrapped
-lines with spaces, off by default), "Settings…", "Launch at Login", "Quit".
+## First run and permissions
 
-Defaults (domain `local.leovvay.leosnip`): `hotkeyKeyCode` (virtual key code, default 19 = "2"),
-`hotkeyModifiers` (Carbon mask: ⌘ 256, ⇧ 512, ⌥ 2048, ⌃ 4096; default 4864), `joinLines` (bool),
-`hideMenuBarIcon` (bool), `skipScreenRecordingCheck` (bool; skips the permission pre-check and goes straight to
-`screencapture`), `engineIdleSeconds` (how long the engines stay loaded after the last capture; default 30,
-0 = let them go at once).
+1. Open Leo Snip. A viewfinder icon appears in the menu bar. Open its menu: during the first launch of a build the
+   status line shows "Setting up environment: …" and "Warming up…"; wait for "Ready". Once the engines have exited it
+   reads "Ready — engines start with a capture", which is also what later launches show right away. If it says
+   "Helper error — Vision only", see below.
+2. Press <kbd>⌃⇧⌘2</kbd>. The first time, macOS asks for Screen Recording: allow Leo Snip in System Settings >
+   Privacy & Security > Screen & System Audio Recording, then quit and reopen Leo Snip.
+3. Press <kbd>⌃⇧⌘2</kbd> again and drag a region (Escape cancels). The HUD near the cursor says "Copied: N characters"
+   and the text is on the clipboard.
+
+**The one-time warm-up.** The first launch of a build warms both engines once, so that the first capture does not pay
+for it. Apple Vision starts warming up at once, while the Python environment is created if it is missing ("Setting up
+environment: …"); then the Python helper starts and warms up ("Warming up…"). On an earlier build the very first
+warm-up took about 25-30 s while Apple Vision compiled its model; that figure was not re-measured on this build. The
+same warm-up runs again after a macOS update, or after a warm-up that failed.
+
+**Permissions.** Screen Recording is the only one. The shortcut is a Carbon hotkey (`RegisterEventHotKey`), so Leo
+Snip needs neither Accessibility nor Input Monitoring. "Launch at Login" goes through `SMAppService` and may need
+approval in the Login Items pane of System Settings > General.
+
+**After every rebuild.** The app is signed ad hoc (`codesign -s -`, no keychain identity), so each build has a new
+code hash and macOS asks for Screen Recording again. Remove the stale "Leo Snip" entry under Privacy & Security >
+Screen & System Audio Recording, or run `tccutil reset ScreenCapture local.leovvay.leosnip`, then grant it again and
+reopen the app.
+
+**Status line "Helper error — Vision only".** RapidOCRLite could not start; captures still work, with Apple Vision's
+text alone. The menu gives no reason; the log does. The usual cause is the environment step: uv not at
+`~/.local/bin/uv`, or no network on first launch. Run `scripts/setup-venv.sh` from a shell to see the error. The app
+tries again with the next burst of captures; to see why it fails, watch its log while you press the shortcut:
+
+```sh
+log stream --level info --predicate 'subsystem == "local.leovvay.leosnip"'
+```
+
+**The shortcut does nothing?** The "Recognize Region" menu item shows the active shortcut (F-keys and Space never show
+there). If it shows none, another app holds the combination and registration failed without an alert. The menu item
+still works; pick another shortcut in "Settings…".
+
+## Daily use
+
+Press the shortcut, drag, paste. The first capture of a burst starts the engines while you drag; if the drag ends
+before they are up, the HUD says "Warming up models, please wait…" and the capture waits for them. Captures within
+`engineIdleSeconds` (default 30 s) of the last one find the engines loaded and pay for recognition only.
+
+| Menu item | What it does |
+| --- | --- |
+| Recognize Region | Same as the shortcut; shows the shortcut in force |
+| Copy Last Result | Copies the last recognized text again |
+| (status line) | "Ready — engines start with a capture", "Setting up environment: *step*…", "Warming up…", "Ready", "Helper error — Vision only" |
+| Join Lines | Joins wrapped lines with single spaces before copying (off by default) |
+| Settings… | Shortcut recorder, a "Default" button (back to ⌃⇧⌘2), "Hide menu bar icon" |
+| Launch at Login | Registers this copy of the app as a login item |
+| Quit | Quits the agent and its workers |
+
+**Changing the shortcut.** In "Settings…", click the "Keyboard shortcut:" field and press the new combination. It
+must include ⌘, ⌃ or ⌥ (⇧ alone is refused). Any combination containing ⇧⌘3, ⇧⌘4 or ⇧⌘5, with or without ⌃ or ⌥, is
+refused because those are the system screenshot shortcuts. Allowed keys: letters, digits, `- = [ ] ; ' , . / \` and
+the backtick, F1-F12, Space, Return, Tab and the arrow keys. If another app holds the combination, Settings says "The
+system refused to register this shortcut."
+
+**Hiding the icon.** "Hide menu bar icon" restarts the agent without AppKit, the 4.0-5.2 MB mode; the shortcut keeps
+working. To get Settings back, open Leo Snip again from Finder or Spotlight and uncheck the box. With the icon hidden
+there is no menu, so:
+
+- Join Lines: `defaults write local.leovvay.leosnip joinLines -bool true`
+- Launch at Login: `"$HOME/Applications/Leo Snip.app/Contents/MacOS/LeoSnip" --login-item on` (also `off` and
+  `status`). Use the installed copy, not the one in `build/`, which `scripts/build.sh` deletes and recreates on every
+  rebuild (see [File mode](docs/reference.md#file-mode)).
+- Quit: `osascript -e 'quit app id "local.leovvay.leosnip"'` (macOS may ask whether Terminal may control Leo Snip the
+  first time), or end the `LeoSnip` process in Activity Monitor
+- Copy Last Result does not exist: the last text is kept only while there is a menu to offer it.
+
+What each HUD message means: [HUD messages](docs/reference.md#hud-messages).
+
+**Languages.** Apple Vision runs with ru-RU and en-US only, language detection off and language correction on; this
+is fixed in code (`Recognition/VisionRecognizer.swift`), not a setting. The merge rules contain cases for
+Cyrillic/Latin look-alike letters, Ukrainian ones included; the benchmark had only a few Ukrainian screens. No
+per-language score exists. Other languages and scripts, accented Latin included, were not measured and may come out
+worse: Vision is not set up for them, and the merge treats characters outside ASCII, Cyrillic and common typography as
+likely misreads when it chooses between the two engines.
 
 ## How it works
 
 ```
-agent (resident)   hotkey (Carbon RegisterEventHotKey)
-                     -> starts the worker, which loads both engines while the region is being picked
-                     -> /usr/sbin/screencapture -i -x <tmp>.png     native Retina pixels, deleted after recognition
-worker (on demand)   -> "begin" to the helper: RapidOCRLite starts  Python process, child of the worker
-                        Apple Vision runs in the worker, concurrently
-                                                                    RecognizeTextRequest, .accurate, ru-RU + en-US
-                     -> "merge" to the helper with the Vision record
-                                                                    hybrid_B.merge(rapid_record, vision_record)
-                     -> general pasteboard + HUD
-                     30 s without a capture: the worker and the helper exit
+agent (resident)    shortcut (Carbon RegisterEventHotKey)
+                    -> Screen Recording pre-check
+                    -> starts the engine worker; both engines load while the region is being picked
+                    -> /usr/sbin/screencapture -i -x <capture dir, 0700>/<uuid>.png      native Retina pixels
+engine worker       -> "begin" to the Python helper: RapidOCRLite reads the PNG     helper = child of the worker
+(on demand)            Apple Vision reads the same PNG in the worker, concurrently
+                                                    RecognizeTextRequest, .accurate, ru-RU + en-US
+                    -> "merge" to the helper with the Vision record
+                                                    hybrid_B.merge(rapid_record, vision_record)
+                    -> HUD (worker); clipboard (agent, or the worker when the icon is hidden)
+agent               -> deletes the PNG
+                    engineIdleSeconds (default 30 s) after the last capture: the worker and the helper exit
 ```
 
-### Background footprint
+**The engines.** RapidOCRLite runs its bundled "lite" detection and recognition models, the Indra OCR weights (see
+[Third-party components](#third-party-components)), in a Python helper; the weights are read from the wheel and
+nothing is downloaded at run time. Apple Vision runs in the Swift worker, always at the `.accurate` level; there is no
+`.fast` fallback.
 
-The app is two kinds of process, and only one of them is resident. Memory below is `phys_footprint`
-(`footprint -p <pid>`), measured on an Apple Silicon Mac.
+**The merge ("hybrid-B", `Resources/helper/hybrid_B.py`).** Plain rules, not a model. RapidOCRLite supplies rows and
+reading order. For each text unit both engines read, the merge picks the reading it trusts more, from RapidOCRLite's
+confidence and from which reading looks like screen text, then repairs single words and characters where the engines
+disagree: Cyrillic/Latin look-alikes, digit/letter twins such as 0/O, dash variants, braces, spacing around
+punctuation. A final pass fixes words that still mix scripts. Every rule is documented at the top of the file.
 
-- **Agent** (`LeoSnip`): the global shortcut, the menu-bar item, the `screencapture` call. It never loads an
-  engine and never creates a window. With the icon hidden it does not start AppKit at all (a Carbon event loop in
-  `App/HeadlessLoop.swift`): about 4 MB, 2-3 threads, no timers, no wake-ups. With the icon shown it is an AppKit
-  accessory app with one status item: about 9 MB. Switching the icon in Settings starts the agent over in the
-  other mode (the Settings window closes and comes back).
-- **Workers** (`LeoSnip --worker`), started by the agent and gone when they are not needed:
-  - the engine worker has Vision, the Python helper and the HUD (and copies to the pasteboard for an agent that
-    runs without AppKit). It starts when the shortcut
-    is pressed, so the engines load (0.3-0.8 s) while the region is being picked, stays for `engineIdleSeconds`
-    after the last use, then the agent closes its stdin and it exits together with the helper. While it lives it
-    is what the whole app used to be: 100-400 MB with the helper;
-  - the Settings worker has the Settings window and nothing else (about 20 MB), and leaves with the window.
+**The merge file is frozen.** `hybrid_B.py` is byte for byte the file the benchmark froze. `scripts/build.sh` refuses
+to build and the helper refuses to start ("sha256 mismatch") if its sha256 is not `5738bef6…3eb2`. This is
+deliberate. To change the merge, edit the file, then update `MERGE_SHA256` in both `scripts/build.sh` and
+`Resources/helper/ocr_helper.py`. Its docstring and command-line defaults, and some comments in the helper and in
+`Recognition/`, refer to a private benchmark workspace that is not part of this repository.
 
-Before this split the app idled at about 170 MB (18 MB app + 150 MB Python helper, up to 390 MB after large
-captures) for as long as it ran.
+**Agent and workers.** They talk JSON Lines over the worker's stdin/stdout (`Worker/WorkerProtocol.swift`). A worker
+exits when its stdin closes, so it cannot outlive the agent. A worker that dies during a capture is replaced once and
+the capture is repeated. A worker is always the same build as the agent: when a new build has been installed over the
+running app, the next use starts the app over, so `ditto` over a running Leo Snip is fine. If no worker can start at
+all, a system notice says so.
 
-What keeps the agent small:
+**Failure handling.** If the helper dies it is restarted once and the capture is repeated on the new process. If
+RapidOCRLite stays unavailable (no environment, the helper refuses to start, a second death), the capture returns
+Apple Vision's text and the HUD says so.
 
-- Nothing is brought up before it is certain to be used: the engines start only after the Screen Recording check
-  has passed, and a region picker left open for two minutes gives them back.
-- `Resources/Info.plist` sets two unofficial switches for the agent through `LSEnvironment`:
-  `MallocSpaceEfficient=1` (the allocator returns freed memory instead of keeping it) and
-  `LIBDISPATCH_CONTINUATION_ALLOCATOR=0`. Together they are worth about 2.5 MB; without them (or when the binary
-  is started from a shell instead of LaunchServices) the agent is about 6.5 MB and behaves the same. Child
-  processes do not inherit them.
-- The last recognized text is kept only while there is a menu to offer "Copy Last Result".
+**Start-up cost.** The environment and the standard library of its Python are compiled to bytecode once, when the
+environment is created (an older environment is compiled in place on the next launch, without uv). The helper runs
+with `python -I -B` and starts for every burst of captures, so it never compiles anything itself.
 
-The agent and its workers talk in JSON Lines over the worker's stdin/stdout (`Worker/WorkerProtocol.swift`). A
-worker exits when its stdin closes, so it cannot outlive the agent; a worker that dies during a capture is replaced
-once and the capture is repeated. A worker is always the same build as the agent: when a new build has been
-installed over the running app, the next use starts the app over instead (`ditto` over a running Leo Snip is
-fine). If no worker can be started at all, a system notice says so.
+## Known limits
 
-Known limits: with the icon hidden there is no Quit item (quit from Activity Monitor, or
-`osascript -e 'quit app id "local.leovvay.leosnip"'`); a helper that cannot start is tried again by every new
-engine worker, so each burst of captures then waits for it before falling back to Vision-only text.
+- macOS 26 or later on Apple Silicon only; arm64 build; source only, no notarized binary release.
+- Ad-hoc signed: every rebuild asks for Screen Recording again.
+- Apple Vision's languages are fixed at ru-RU + en-US. Other languages and scripts were not measured.
+- Accuracy was measured on synthetic screenshots only. Error rates are higher on terminals (3.82 %), code editors
+  (2.93 %), monospace text (3.22 %) and dark themes (2.61 %); Apple Vision alone did better than the merge on 37 of
+  119 screenshots, on Slack-style team-chat threads and on macOS app UI.
+- Two engines cost memory during a burst: about 26 MB for the engine worker plus about 118 MB for the Python helper,
+  on top of the agent, until `engineIdleSeconds` after the last capture. Set it lower to give that back sooner; the
+  next burst then pays the engine start again (260-325 ms in file mode, plus launching the worker process).
+- The in-app environment setup finds uv only at `~/.local/bin/uv`, passes on no proxy, index or certificate settings,
+  and needs network access the first time. Its failure shows as "Helper error — Vision only" in the menu (no reason
+  given), as "RapidOCRLite unavailable — Vision only" in the HUD after each capture, and in full in the log.
+- `rapidocrlite` 5.0.0a17 is an alpha release; if it is withdrawn from PyPI, a fresh setup fails.
+- A helper that cannot start is tried again by every new engine worker, so each burst of captures waits for that
+  attempt before falling back to Vision-only text.
+- If the shortcut is already taken by another app, registration fails without an alert; the only sign is the missing
+  shortcut next to "Recognize Region".
+- With the icon hidden there is no menu: no Quit item, and Join Lines, Launch at Login and Copy Last Result have no UI
+  (see [Daily use](#daily-use)).
+- The two `LSEnvironment` allocator switches are unofficial.
+- The bundle id `local.leovvay.leosnip` is also the defaults domain, the log subsystem and the key of Apple Vision's
+  model cache. A fork that changes it loses the Screen Recording grant and the compiled-model cache once.
+- `hybrid_B.py` is hash-locked; see [How it works](#how-it-works) before editing it.
 
-- `Resources/helper/hybrid_B.py` is a byte-for-byte copy of the benchmark's frozen merge. The helper hashes it at
-  start (sha256 `5738bef6…3eb2`) and refuses to run if it differs; `scripts/build.sh` checks the same.
-- If the helper dies it is restarted once and the capture is repeated on the new process. If RapidOCRLite is
-  unavailable (no venv, helper refuses to start, second death), the capture returns Vision-only text and the HUD
-  says so. There is no `.fast` Vision fallback: it cannot read Cyrillic.
-- A capture that is ready before the engines are waits for them (the HUD says "Warming up models, please wait…").
-- The helper venv, and the standard library of the Python it points at, are compiled to bytecode when the venv is
-  created (an older venv is compiled in place on the next launch, without uv): the helper now starts for every
-  burst of captures, and without `.pyc` files each start compiled the same modules again (0.1-0.4 s).
-- Logging: `log stream --level info --predicate 'subsystem == "local.leovvay.leosnip"'`. Per capture:
-  `capture_ms vision_ms rapid_ms merge_ms total_ms engine chars`. The recognized text is never logged.
+## Third-party components
 
-### Helper protocol
+Neither this repository nor the app bundle contains model weights or Python packages. The Python environment is
+installed on your Mac by uv from PyPI; nothing in it is redistributed by this project.
 
-JSON Lines over the helper's stdin/stdout, one request at a time (full description at the top of
-`Resources/helper/ocr_helper.py`):
+- **Apple Vision** and the other Apple frameworks Leo Snip uses (listed under
+  [Background footprint](docs/benchmarks.md#background-footprint)) are part of macOS; `/usr/sbin/screencapture` is a system tool.
+- **RapidOCRLite** (`rapidocrlite` on PyPI) provides the OCR engine code, under Apache-2.0.
+- **Indra OCR model weights** by [Datalab](https://www.datalab.to)
+  ([source](https://huggingface.co/datalab-to/indra-ocr)). These are the "lite" models RapidOCRLite runs here,
+  shipped inside the `rapidocrlite` wheel. They are **not** under Apache-2.0 like the RapidOCR code: they are licensed
+  under the AI Pubs Open RAIL-M License (Modified), which binds whoever installs and runs them. In short, that licence:
+  - forbids use, except personal or research use, if you, your employer or an affiliated entity is above the revenue
+    or funding thresholds it sets;
+  - forbids any use, personal and research included, if that entity offers a product or service that competes with
+    Datalab's;
+  - extends its terms, through its Share-a-Like clause, to the model's output (here, the recognized text) and
+    derivatives of it;
+  - requires attribution.
 
-| app -> helper | helper -> app |
-| --- | --- |
-| (start) | `{"type":"ready","protocol":1,"import_ms","init_ms","warm_ms","merge_sha256","python"}` or `{"type":"fatal","error"}` |
-| `{"op":"begin","id":N,"path":"<image>"}` | `{"type":"rapid","id":N,"ok","error","ms","decode_ms","infer_ms"}` |
-| `{"op":"merge","id":N,"vision":<record or null>}` | `{"type":"result","id":N,"ok","text","rapid_ok","rapid_error","vision_ok","rapid_ms","merge_ms"}` |
-| `{"op":"ping"}` / `{"op":"quit"}` | `{"type":"pong"}` / exit |
+  This is a summary, not legal advice. Read `LICENSE` and `NOTICE` in `site-packages/rapidocr/models/lite/` inside the
+  environment before you use Leo Snip at work.
+- **Other Python packages** (`numpy`, `pillow`, `pyyaml`, `requests`, `tqdm`, `certifi`, `charset-normalizer`, `idna`
+  and `urllib3`) are installed by uv under their own licences and are not redistributed here.
 
-The Vision record is what the benchmark's `ocrbench --boxes` wrote: `ok`, `text`, `img_w`, `img_h`,
-`obs: [{text, conf, x, y, w, h}]` (normalized, top-left origin, conf `%.4f`, boxes `%.6f`).
+## License
 
-## File mode (verification)
-
-The same pipeline without UI; run the binary inside the bundle so it has the app's identity and resources:
-
-```sh
-BIN="build/Leo Snip.app/Contents/MacOS/LeoSnip"
-"$BIN" --file shot.png                      # merged text
-"$BIN" --file shot.png --json               # + engine and timings
-"$BIN" --files-from paths.txt --json        # batch, one resident helper; --passes N repeats the list
-"$BIN" --warmup --json                      # start-up only: time to ready
-"$BIN" --files-from paths.txt --json --dump-records /tmp/rec   # also write vision.jsonl / rapid.jsonl
-"$BIN" --login-item status|on|off           # "Launch at Login" for this copy of the app, without the menu
-```
-
-`--json` prints one line per image (`type: result`, `engine`: `hybrid` | `vision-only` | `rapid-only` | `none`,
-`ms`: total / vision / vision_ocr / rapid / rapid_engine / merge / merge_fn, `text`), a `startup` line first and
-a `summary` line (resident memory of app and helper) last.
-
-## Layout
-
-```
-Sources/LeoSnip/
-  App/          entry point, Agent (the resident process), its two event loops (AppDelegate with AppKit,
-                HeadlessLoop without), AppController (wires the features), single-instance lock
-  Worker/       the on-demand process: WorkerHost (worker side), WorkerClient (agent side, start/idle/exit),
-                the wire protocol, and the agent's stand-ins for recognition, HUD, Settings and pasteboard
-  Capture/      RegionCapturing (interface), screencapture implementation, Screen Recording permission
-  Hotkey/       HotkeyRegistering (interface), Carbon implementation, HotkeyCombo
-  Recognition/  TextRecognitionService (interface), hybrid implementation, Vision recognizer + record
-  Helper/       OCRHelping (interface), Python process, supervisor (restart), venv installer
-  UI/           status menu (agent), HUD and settings window (worker), login item
-  Output/       pasteboard, line joining
-  CLI/          file mode
-  Support/      identity, logging, preferences
-Resources/      Info.plist, warm-up sample image, helper/ (ocr_helper.py, hybrid_B.py, requirements.txt)
-                Icon/ (AppIcon.icns goes into the bundle; AppIcon.svg and AppIcon-1024.png are its sources)
-scripts/        build.sh, setup-venv.sh
-```
-
-Files outside the repo: `~/Library/Application Support/leo-snip/` (venv, `helper.log`, `agent.lock`),
-`$TMPDIR/leo-snip-captures/` (a region screenshot between capture and recognition; emptied at launch and on quit) and
-`~/Library/Caches/local.leovvay.leosnip/` (Vision's compiled model, created by the system).
+[MIT](LICENSE) for the code in this repository. The OCR model weights that RapidOCRLite installs on your Mac are not
+part of this repository and come under their own, more restrictive licence: see
+[Third-party components](#third-party-components).
