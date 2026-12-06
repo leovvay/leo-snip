@@ -76,6 +76,7 @@ final class HybridRecognitionService: TextRecognitionService {
             do {
                 try await installer.install { step in
                     Task { @MainActor in
+                        guard case .settingUp = self.status else { return }  // late progress after the install ended
                         switch step {
                         case .venv: self.status = .settingUp("создание окружения")
                         case .packages: self.status = .settingUp("загрузка пакетов")

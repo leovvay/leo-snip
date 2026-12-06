@@ -19,7 +19,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     init(delegate: SettingsDelegate) {
         self.delegate = delegate
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 150),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 150),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Настройки OCR Hotkey"
         window.isReleasedWhenClosed = false
@@ -48,8 +48,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func buildContent(in window: NSWindow) {
         let title = NSTextField(labelWithString: "Сочетание клавиш:")
-        let reset = NSButton(title: "По умолчанию (\(HotkeyCombo.default.displayString))", target: self,
-                             action: #selector(resetToDefault))
+        let reset = NSButton(title: "По умолчанию", target: self, action: #selector(resetToDefault))
+        reset.toolTip = HotkeyCombo.default.displayString
         let hint = NSTextField(wrappingLabelWithString:
             "Нажмите на поле и введите сочетание с ⌘, ⌃ или ⌥. ⇧⌘3, ⇧⌘4 и ⇧⌘5 оставлены системе.")
         hint.textColor = .secondaryLabelColor
@@ -87,8 +87,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             column.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             column.topAnchor.constraint(equalTo: content.topAnchor),
             column.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            recorder.widthAnchor.constraint(greaterThanOrEqualToConstant: 130),
-            content.widthAnchor.constraint(equalToConstant: 440),
+            recorder.widthAnchor.constraint(equalToConstant: 150),
+            content.widthAnchor.constraint(equalToConstant: 460),
         ])
         window.contentView = content
     }
