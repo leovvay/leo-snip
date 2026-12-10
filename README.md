@@ -213,6 +213,12 @@ agent               -> deletes the PNG
 nothing is downloaded at run time. Apple Vision runs in the Swift worker, always at the `.accurate` level; there is no
 `.fast` fallback.
 
+**Small captures.** Given a small image (one line of a UI, a button), RapidOCRLite's detector returns one line as
+overlapping pieces; it appears to enlarge the image until the letters are too big for it. So before RapidOCRLite
+reads an image, the helper pads any side shorter than 736 px up to 736 px by repeating the edge pixels, then maps the
+boxes back. An image of 736 px or more on both sides is passed on as it is, and Apple Vision always reads the capture
+itself. [What this was checked on](docs/benchmarks.md#small-captures).
+
 **The merge ("hybrid-B", `Resources/helper/hybrid_B.py`).** Plain rules, not a model. RapidOCRLite supplies rows and
 reading order. For each text unit both engines read, the merge picks the reading it trusts more, from RapidOCRLite's
 confidence and from which reading looks like screen text, then repairs single words and characters where the engines
@@ -247,6 +253,9 @@ with `python -I -B` and starts for every burst of captures, so it never compiles
 - Accuracy was measured on synthetic screenshots only. Error rates are higher on terminals (3.82 %), code editors
   (2.93 %), monospace text (3.22 %) and dark themes (2.61 %); Apple Vision alone did better than the merge on 37 of
   119 screenshots, on Slack-style team-chat threads and on macOS app UI.
+- Small captures are outside the benchmark and were checked separately
+  ([Small captures](docs/benchmarks.md#small-captures)). In a small capture, text at font sizes under about 11 px is
+  still misread often, and very large letters (font sizes around 100 px) can gain stray characters.
 - Two engines cost memory during a burst: about 26 MB for the engine worker plus about 118 MB for the Python helper,
   on top of the agent, until `engineIdleSeconds` after the last capture. Set it lower to give that back sooner; the
   next burst then pays the engine start again (260-325 ms in file mode, plus launching the worker process).

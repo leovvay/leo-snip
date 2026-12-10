@@ -24,6 +24,9 @@ the original stdout. The helper exits when stdin closes. It never logs recognize
 The RapidOCRLite part (engine parameters, image loading, assemble(), build_obs() and the record layout) is the logic
 of the benchmark's tool/rapid_server.py; hybrid_B.py next to this file is its byte-for-byte copy of the benchmark's
 frozen merge and is refused if its sha256 differs.
+
+One step is not in the benchmark's tool: an image with a side shorter than MIN_SIDE is padded before RapidOCRLite sees
+it (pad_small() below). Images of MIN_SIDE and more on both sides take the benchmark's path unchanged.
 """
 import hashlib
 import json
@@ -44,6 +47,7 @@ PROTOCOL = 1
 MERGE_SHA256 = "5738bef6ead5789983b42b24213e91866f92962e5568de526a023bd517ec3eb2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARAMS = {"Global.use_cls": False, "Det.model_type": "lite", "Rec.model_type": "lite"}
+MIN_SIDE = 736  # px; shorter sides are padded up to this before detection, see pad_small()
 
 
 def send(obj):
@@ -92,7 +96,44 @@ except Exception as e:
 init_ms = (time.perf_counter() - t0) * 1000
 
 
-# ---- tool/rapid_server.py logic, unchanged -------------------------------------------------------------------------
+# ---- small captures -------------------------------------------------------------------------------------------------
+def pad_small(im):
+    """Given a small capture (one line of a UI, a button), RapidOCRLite's detector returns one line as overlapping
+    pieces ("D" + "evs merge" + "sync"): it appears to enlarge the image until the letters are too big for it.
+    Padding a short side up to MIN_SIDE stops that. Of the sizes tried, 368 and 490 read clearly worse; 960 reads
+    very large letters better and small ones worse.
+
+    The padding repeats the edge pixels: a flat background stays flat, and a line cut in half by the top or bottom of
+    the capture smears into bars instead of staying half-readable. Returns the image and the left / top padding;
+    an image that is already large enough is returned as it is."""
+    h, w = im.shape[:2]
+    ph, pw = max(0, MIN_SIDE - h), max(0, MIN_SIDE - w)
+    if not ph and not pw:
+        return im, 0, 0
+    top, left = ph // 2, pw // 2
+    return np.pad(im, ((top, ph - top), (left, pw - left), (0, 0)), mode="edge"), left, top
+
+
+def unpad(boxes, txts, scores, left, top, w, h):
+    """Detections of a padded image, back in the coordinates of the w x h capture. A detection centred in the padding
+    is not part of the capture and is dropped; the others are clipped to it."""
+    if boxes is None or txts is None or len(txts) == 0:
+        return boxes, txts, scores
+    out_boxes, out_txts, out_scores = [], [], []
+    for k, (b, t) in enumerate(zip(boxes, txts)):
+        b = np.asarray(b, dtype=float).reshape(-1, 2) - (left, top)
+        cx, cy = b[:, 0].mean(), b[:, 1].mean()
+        if not (0 <= cx <= w and 0 <= cy <= h):
+            continue
+        b[:, 0] = b[:, 0].clip(0, w)
+        b[:, 1] = b[:, 1].clip(0, h)
+        out_boxes.append(b)
+        out_txts.append(t)
+        out_scores.append(scores[k] if scores is not None else None)
+    return out_boxes, out_txts, out_scores if scores is not None else None
+
+
+# ---- tool/rapid_server.py logic; the only addition is the padding step in ocr() ------------------------------------
 def assemble(boxes, txts):
     """Group line boxes into rows by y, order each row by x (identical to results2/scripts/run_rapid.py)."""
     if boxes is None or txts is None or len(txts) == 0:
@@ -136,12 +177,15 @@ def load(path):
 
 def ocr(im):
     c0 = time.perf_counter()
-    res = eng(im, use_cls=False)
-    c = time.perf_counter()
+    h, w = im.shape[:2]
+    padded, left, top = pad_small(im)
+    res = eng(padded, use_cls=False)
     boxes, txts, scores = getattr(res, "boxes", None), getattr(res, "txts", None), getattr(res, "scores", None)
+    if padded is not im:
+        boxes, txts, scores = unpad(boxes, txts, scores, left, top, w, h)
+    c = time.perf_counter()
     txt = assemble(boxes, txts)
     d = time.perf_counter()
-    h, w = im.shape[:2]
     obs = build_obs(boxes, txts, scores, w, h)
     e = time.perf_counter()
     return txt, obs, w, h, (c - c0) * 1000, (d - c) * 1000, (e - d) * 1000

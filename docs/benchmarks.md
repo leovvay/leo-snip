@@ -152,7 +152,49 @@ What the numbers mean, and what they do not:
   either baseline: Apple Vision at the `.accurate` level with ru-RU + en-US and language correction on, the settings
   the app uses, and RapidOCRLite 5.0.0a17, an alpha release. The shipped `hybrid_B.py` has the same sha256 as the
   benchmarked file. An earlier build of this app, from before the rename to Leo Snip, reproduced the benchmark's merged
-  output exactly on every benchmark image; this build was not re-run on the corpus.
+  output exactly on every benchmark image; this build was not re-run on the corpus. Since then the helper pads images
+  with a side under 736 px before RapidOCRLite reads them ([Small captures](#small-captures)), which the benchmark's
+  tools did not do. Whether any benchmark image was that small was not checked; a benchmark image that small would
+  now get a different RapidOCRLite reading.
 - **Not measured:** real screenshots, photos, scans, PDFs, handwriting, low-resolution or compressed images, emoji,
   fonts outside the corpus, accuracy per language, languages outside the corpus and layout fidelity. Few of the
   screenshots were 1x (non-Retina).
+
+### Small captures
+
+The benchmark images are whole screenshots. A capture of one line or one button is a different case: RapidOCRLite's
+detector returns one line as overlapping pieces ("Devs merge sync" came out as "D evs merge sync"). The same image
+enlarged two to four times is broken up the same way and the same image with a margin around it is not, so the
+detector appears to enlarge a small image until the letters are too big for it. The helper now pads any side shorter
+than 736 px up to 736 px before RapidOCRLite reads the image. This was checked once, on the M5 Max used for the
+timings above, with a throwaway script that is not part of this repository; it is not a benchmark.
+
+| | Before | With padding |
+| --- | --- | --- |
+| 399 generated crops: mean flat CER | 21.3 % | 6.1 % |
+| 399 generated crops: read exactly | 159 | 291 |
+| 56 lines cut out of one real Retina screenshot: mean flat CER | 10.3 % | 1.9 % |
+| 56 lines cut out of one real Retina screenshot: read exactly | 26 | 43 |
+| Median time per capture, the 399 crops, file mode | 55.9 ms | 52.1 ms |
+
+- **Generated crops.** Text drawn with Pillow in SF, Helvetica and Menlo on a dark, a white and a grey background, at
+  font sizes from 8 to 110 px: 288 single lines, 54 crops of two or five lines, 27 crops that cut through the line
+  above and the line below, 27 that cut through a letter at each end, and the screenshot from the bug report at three
+  scales. English and Russian. Apple Vision alone scores 12.2 % on the same crops.
+- **Real lines.** Each line RapidOCRLite found with confidence 0.95 or more in one full-screen capture was cut out
+  with a margin of 0.3 of its height and read again. The reference is RapidOCRLite's own reading of that line in the
+  full screenshot, not a human transcription. Two of the 56 got worse by one character, 23 got better.
+- **What is left.** After padding, single lines at 8 to 10 px font size still have 6-9 % CER, and at 110 px 10 %
+  (stray characters next to very large letters). Crops that cut through a letter at each end read the cut letters as
+  garbage either way.
+- **Why edge pixels.** Padding with the border colour instead leaves a half-visible line above or below the capture
+  readable as garbage (26 % CER on the 27 such crops, against 2.7 % with repeated edge pixels).
+- **Why 736.** On the 399 crops, padding to 368 px gave 6.8 % and to 490 px 6.4 %. Padding to 960 px gave 5.9 %: better
+  on 110 px letters (1.8 %), worse on 8 and 9 px ones and on the multi-line crops.
+- **Captures between 250 and 735 px.** 63 generated pages and 60 blocks cut at random out of the real screenshot,
+  short side 250 to 735 px: the padding changes single characters in either direction. Generated pages went from
+  1.11 % to 0.78 % mean CER; of the real blocks, 12 kept more of their lines word for word, 10 fewer, 38 the same.
+- **Large images are untouched.** Five images of 736 px or more on both sides, one of them a real full-screen
+  capture, gave the same RapidOCRLite record and the same merged text before and after.
+- **Time.** RapidOCRLite's own share went from a median of 9 ms to 20 ms on these crops; it runs while Apple Vision
+  (about 50 ms) reads the same image, so the capture does not take longer.
