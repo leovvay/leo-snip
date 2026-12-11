@@ -13,7 +13,7 @@ final class HybridRecognitionService: TextRecognitionService {
     private var prepared = false
     private let clock = ContinuousClock()
 
-    /// CLI debugging: directory that receives vision.jsonl and rapid.jsonl (the two merge inputs).
+    /// CLI debugging: directory that receives vision.jsonl and rapid.jsonl (the two engine records).
     var dumpDirectory: URL?
 
     private(set) var status: RecognitionStatus = .starting {

@@ -8,7 +8,7 @@ struct CommandLineOptions {
     var warmupOnly = false
     /// Repeat the file list this many times (latency runs).
     var passes = 1
-    /// Write the two merge inputs (vision.jsonl, rapid.jsonl) into this directory.
+    /// Write the two engine records (vision.jsonl, rapid.jsonl) into this directory.
     var dumpDirectory: String?
     /// Read or change "Launch at Login" for this copy of the app, then exit.
     var loginItem: LoginItemCommand.Action?

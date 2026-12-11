@@ -60,7 +60,12 @@ BIN="build/Leo Snip.app/Contents/MacOS/LeoSnip"
 ```
 
 `--dump-records DIR` creates `DIR` if needed and appends the Vision and RapidOCRLite records to `DIR/vision.jsonl` and
-`DIR/rapid.jsonl`, so a rerun into the same directory adds to the old files.
+`DIR/rapid.jsonl`, so a rerun into the same directory adds to the old files. The RapidOCRLite text and detections
+are from the original pass. `model` is `stock` for the wheel or the SHA-256 of the trained profile’s `profile.json`.
+The helper also includes this value in its `ready` message. `adaptive_ms` measures contrast analysis and any second pass when eligible,
+`adaptive_retry` indicates a second reading, `adaptive_used` indicates that it won, and `vision_added` counts
+Vision-only boxes inserted before merging. The final text is in the CLI's `result` line. The raw dumps alone
+cannot reproduce the adaptive reading.
 
 `--login-item` acts on the copy of the app the binary is in. `BIN` above is the build copy, which `scripts/build.sh`
 deletes and recreates on every rebuild, so use the installed copy:
@@ -75,7 +80,8 @@ APP_BIN="$HOME/Applications/Leo Snip.app/Contents/MacOS/LeoSnip"
 `--json` prints a `startup` line first (`ms`: total, venv_install, helper_ready, helper_import, helper_warm,
 vision_warm), then one `result` line per image (`engine`: `hybrid` | `vision-only` | `rapid-only` | `none`, `chars`,
 `ms`: total, vision, vision_ocr, rapid, rapid_engine, merge, merge_fn, and `text`), and a `summary` line last (image
-and failure counts, resident memory of the app and the helper). The login item records where the app was when it was
+and failure counts, resident memory of the app and the helper). `rapid_engine` includes the optional contrast pass.
+`merge_fn` includes selection and layout recovery. The login item records where the app was when it was
 registered: after moving the app, run `--login-item off`, then `--login-item on`.
 
 **Logging.** `log stream --level info --predicate 'subsystem == "local.leovvay.leosnip"'`. Per capture:
@@ -117,7 +123,7 @@ Sources/LeoSnip/
   Output/       clipboard, line joining
   CLI/          file mode, --login-item
   Support/      identity, logging, preferences
-Resources/      Info.plist, warm-up sample image, helper/ (ocr_helper.py, hybrid_B.py, requirements.txt),
+Resources/      Info.plist, warm-up sample image, helper/ (ocr_helper.py, adaptive_ocr.py, hybrid_B.py, requirements.txt),
                 Icon/ (AppIcon.icns goes into the bundle; AppIcon.svg and AppIcon-1024.png are its sources)
 scripts/        build.sh, setup-venv.sh
 docs/           benchmarks.md (how the numbers were measured), reference.md (this file)

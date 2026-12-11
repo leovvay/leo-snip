@@ -1,10 +1,13 @@
 # Leo Snip: measurements
 
 How the numbers in the [README](../README.md) were measured, and what they do not cover:
-[speed](#speed) · [background footprint](#background-footprint) · [accuracy](#accuracy).
+[speed](#speed) · [background footprint](#background-footprint) · [accuracy](#accuracy) ·
+[adaptive contrast and bidirectional merging](#adaptive-contrast-and-bidirectional-merging) ·
+[local screen-text profile](#local-screen-text-profile).
 
 ## Speed
 
+The original speed and footprint measurements predate adaptive contrast and bidirectional merging.
 All timings except the first-launch warm-up: MacBook Pro (Mac17,6), Apple M5 Max, 64 GB RAM, macOS 27.2.1, release
 arm64 build, the same binary as installed. Three different costs, kept apart:
 
@@ -64,7 +67,7 @@ release build, launched normally through LaunchServices.
   167 MB with 15 threads, resident for as long as it ran, and up to about 390 MB after large captures.
 - **Size:** a 1.14 MB executable (1,137,872 bytes) in a 1.9 MB app bundle; the Python environment is created
   separately on first launch. 3,557 lines of Swift with zero SwiftPM dependencies (Apple frameworks only: Foundation,
-  AppKit, Carbon, Vision, ServiceManagement, CoreGraphics, ImageIO, CryptoKit, os) and 1,028 lines of Python in two
+  AppKit, Carbon, Vision, ServiceManagement, CoreGraphics, ImageIO, CryptoKit, os) and 1,148 lines of Python in two
   files.
 
 What keeps the agent small:
@@ -155,7 +158,10 @@ What the numbers mean, and what they do not:
   output exactly on every benchmark image; this build was not re-run on the corpus. Since then the helper pads images
   with a side under 736 px before RapidOCRLite reads them ([Small captures](#small-captures)), which the benchmark's
   tools did not do. Whether any benchmark image was that small was not checked; a benchmark image that small would
-  now get a different RapidOCRLite reading.
+  now get a different RapidOCRLite reading. The helper also gives letter-spaced text Apple Vision's reading before
+  the merge ([Letter-spaced text](#letter-spaced-text)), which the benchmark's tools did not do either; a benchmark
+  image with such a line would now get a different merged text. The same limitation applies to
+  [adaptive contrast and bidirectional merging](#adaptive-contrast-and-bidirectional-merging).
 - **Not measured:** real screenshots, photos, scans, PDFs, handwriting, low-resolution or compressed images, emoji,
   fonts outside the corpus, accuracy per language, languages outside the corpus and layout fidelity. Few of the
   screenshots were 1x (non-Retina).
@@ -198,3 +204,142 @@ timings above, with a throwaway script that is not part of this repository; it i
   capture, gave the same RapidOCRLite record and the same merged text before and after.
 - **Time.** RapidOCRLite's own share went from a median of 9 ms to 20 ms on these crops; it runs while Apple Vision
   (about 50 ms) reads the same image, so the capture does not take longer.
+
+### Letter-spaced text
+
+A title set with wide letter spacing is another case outside the benchmark. RapidOCRLite reads it one letter at a time
+and loses or doubles letters: the "HΛLF-LIFE 3" title of a bug report came out as "H X L I F - L FE3". Apple Vision
+reads such a line as words, and the merge keeps RapidOCRLite's spacing whichever reading it prefers. The helper now
+gives such a unit Vision's text before the merge (`refine_layout()` in `ocr_helper.py`). A unit qualifies when
+RapidOCRLite prints four or more one-character tokens that make up at least half of its tokens, most of them letters,
+and Vision reads the same place in at most half as many pieces, without being much shorter and without being too
+different to be the same text. The units are the ones the merge itself forms. This was checked once, on the M5 Max
+used for the timings above, with throwaway scripts that are not part of this repository; it is not a benchmark, and
+the thresholds were chosen on the images below.
+
+| | Before | With the step |
+| --- | --- | --- |
+| 28 crops of the image from the bug report: title read as Apple Vision reads it | 1 | 24 |
+| 42 generated letter-spaced lines: read exactly | 18 | 39 |
+| 6 generated pages of real single characters: pages changed | | 0 |
+| 108 real screenshots: lines changed | | 3, on 2 screenshots |
+
+- **Bug report crops.** Seven regions of the 1280×720 image (the title alone, with the logo, with the line under it,
+  the whole image) at 1, 1.5, 2 and 3 times its size. "As Apple Vision reads it" is not "correctly": Vision gave
+  "HALF - LIFE 3", "HALF - LIFE3" or "HALF-LIFE", and it dropped the raised 3 in 4 of the 24. In the other 4 crops,
+  all enlarged two or three times, Vision misread the title itself ("HAL LIFE") or spelled it out, and RapidOCRLite's
+  reading stayed.
+- **Generated lines.** Seven lines drawn letter by letter with Pillow, in SF, Helvetica and Menlo, dark on light and
+  light on dark: English, Russian, one in lower case, one with a year, 18 to 64 px. Apple Vision alone reads 41 of the
+  42 exactly. The 3 still wrong after the step are lines RapidOCRLite split in one place only ("SETTIN GS"), which is
+  not what the step looks for.
+- **Real single characters.** Six generated pages with key caps, spreadsheet column letters, page numbers, weekday
+  initials, a formula and answer letters, same fonts and themes: every merged text is the same with and without the
+  step. A first version changed "x + y = z; a < b" to Vision's "x+y=z; a <b"; hence the requirement that four fifths
+  of the single characters are letters or digits.
+- **Real screenshots.** 108 screenshots found on one Mac, full screens and phone screens. Of 2,791 units read by both
+  engines, RapidOCRLite printed 15 mostly as single characters; 5 qualified, all letter-spaced labels of one app's
+  paywall ("T E R M S" to "TERMS", "W E E K L Y" to "WEEKLY"), and the other 10 (a keyboard shortcut, toolbar icons
+  read as letters, a map legend) stayed as they were. Nothing else in the 108 merged texts changed.
+- **Time.** The step took a median of 0.09 ms and at most 1.5 ms on the 108 screenshots.
+- **Not checked.** The benchmark corpus, letter-spaced text in other scripts, vertical text.
+
+### Adaptive contrast and bidirectional merging
+
+The helper looks for faint strokes on a flat background in 32 × 32 pixel tiles. It estimates foreground and
+background brightness with Otsu's method. A common background gets one contrast curve across the image,
+so letters crossing tile boundaries stay intact. On mixed backgrounds it adjusts only the affected tiles.
+Above two megapixels it samples one pixel in four and only retries on a common background. The retry always
+uses the original resolution and is skipped above 8,388,608 pixels including padding.
+
+The first RapidOCRLite reading stays available. A retry must agree sufficiently with Apple Vision and preserve
+the first pass's reliable text regions. When Vision misses whole lines, the helper also considers how much of
+both readings the retry covers and whether RapidOCRLite's own confidence improves. The original engines' local
+agreements take precedence over a conflicting retry. Vision still runs just once.
+
+The helper keeps Rapid-only text and fills gaps in its layout with Vision-only boxes. Both missing rows and missing
+cells within a row qualify. Each candidate needs at least two alphanumeric characters, Vision confidence of 0.9 or
+higher and space clear of existing boxes. This deliberately skips some isolated characters to limit false insertions.
+The helper checks the resulting text against the box order before handing it to the unchanged `hybrid_B.py`.
+
+#### Before and after
+
+These are separate local measurements on an Apple M5 Max running macOS 27.2.1. The baseline was the working
+tree before this change, including the small-capture padding and letter-spacing repair. Both releases ran in file
+mode with the same pinned packages. The images were synthetic Pango renders of English, Russian and Ukrainian
+text with known source strings. Each image has equal weight. For scoring, runs of whitespace collapse to one
+space and leading and trailing whitespace is removed. An exact match uses the same normalization.
+
+| Set | Images | Mean CER before | Mean CER after | Exact before → after |
+| --- | ---: | ---: | ---: | ---: |
+| UI, chats, code, identifiers and tables | 24 | 0.24% | 0.24% | 20 → 20 |
+| Ten screens rendered at six contrast levels | 60 | 4.44% | 0.32% | 29 → 49 |
+| Four large layouts at three contrast levels | 12 | 5.19% | 0.02% | 3 → 10 |
+| Additional large screens, seven with faint text | 10 | 12.13% | 0.09% | 3 → 6 |
+| Final check with six small and six large images | 12 | 3.55% | 0.62% | 3 → 9 |
+| **All synthetic renders** | **118** | **4.22%** | **0.28%** | **58 → 94** |
+
+- **Scope.** The set deliberately overrepresents faint text and repeats some layouts. The two large-screen sets
+  informed tuning. The ten additional large screens initially scored 3.07% after the change. One document exposed a
+  retry rejection when Vision missed many lines. The final twelve images were rendered after that adjustment.
+  A subsequent refinement to tile sampling for sparse labels left their outputs unchanged. The improvement on this
+  collection does not predict the error rate on typical desktops or replace the original 119-image benchmark.
+- **Regressions.** Character errors fell on 44 images, stayed level on 73 and rose on one very dim terminal image.
+  A command-line dash and quote were misread even though an underscore was recovered. Preserving internal
+  whitespace during comparison gave 33 → 53 exact matches. Indentation and table formatting remain limitations.
+- **Feature contributions.** With only gap recovery enabled, mean CER fell to 3.71% and seven images improved.
+  Adaptive preprocessing alone reached 0.28%. In the combined run the helper retried 63 images, selected 46
+  retries and needed no additional Vision boxes. All its outputs matched the preprocessing-only run, so these gains
+  overlap. A separate three-column example with the retry disabled recovered all three missing middle cells.
+- **Timing.** Four passes per build over all 118 images, with record dumps disabled and both engines warm, gave
+  472 observations per build. Median recognition time was 64.05 ms before and 62.91 ms after, with p90 of
+  147.63 and 147.26 ms. Treat that as similar overall latency. The median RapidOCRLite round trip increased from
+  21.40 to 40.41 ms. Vision runs concurrently and often takes longer, but individual retries can increase latency.
+  One large, dim page went from roughly 58 to 125 ms without improving. These times exclude selection, worker
+  startup and clipboard delivery.
+
+## Local screen-text profile
+
+The [training recipe](../training/README.md) fine-tunes the Indra OCR weights used by RapidOCRLite 5.0.0a17.
+The profile measured here has manifest SHA-256
+`ef6fa993fe9711c8da526f3fc7b204840222cf7c0acafdcac8038913063b8b7a`.
+The comparison used release builds on an Apple M5 Max, macOS 27.2.1, with identical Vision settings, contrast
+selection and frozen merge file. The trained helper also protects confident, isolated shortcut boxes when
+Vision gives a conflicting reading in the same position.
+
+**First pass** means the helper’s RapidOCRLite text after padding and row assembly, before retries and Vision.
+**Final** includes contrast selection, layout repair and merging with Apple Vision. The two CER columns and
+the exact count compare the stock and trained builds in that order. Lower CER is better.
+
+| Synthetic regions | Images | First pass CER | Final CER | Final exact | Better / tied / worse |
+|---|---:|---:|---:|---:|---:|
+| Earlier benchmark with repeated faint layouts | 166 | 5.209% → 0.343% | 0.332% → 0.110% | 130 → 144 | 25 / 137 / 4 |
+| Additional macOS text, code and identifiers | 120 | 1.099% → 0.431% | 0.564% → 0.333% | 96 → 105 | 14 / 103 / 3 |
+| Additional macOS panels including 16 menus | 104 | 2.109% → 1.278% | 1.916% → 1.051% | 70 → 77 | 20 / 81 / 3 |
+| Unseen menus with keyboard shortcuts | 48 | 15.322% → 5.256% | 15.768% → 7.060% | 0 → 2 | 43 / 4 / 1 |
+| Unseen controls without shortcuts | 48 | 1.692% → 1.149% | 1.548% → 1.212% | 37 → 34 | 5 / 39 / 4 |
+| **Combined** | **486** | **4.182% → 1.130%** | **2.373% → 1.162%** | **333 → 362** | **107 / 364 / 15** |
+
+Mean CER is the unweighted average of the per-image Unicode Levenshtein distance divided by reference length.
+Trim both ends and collapse each run of whitespace to one space. Preserve case, punctuation and script.
+Exact counts use the same normalization. The first-pass edit count fell from 3,697 to 452. Final edits fell
+from 740 to 341. On the 422 non-menu images, final CER fell from 0.561% to 0.363%.
+
+**How independent are the results?** The first 166 images helped select checkpoints. The signs of improvement
+on the first 120 fresh regions were followed by a mixed-script training pass. The 104 panels then exposed
+missing keyboard symbols. Only the last 96 images were held out throughout development of the final profile.
+On those 96, mean final CER fell from 8.658% to 4.136%, with 37 → 36 normalized exact matches. Half were menus,
+an unusually difficult mix. These synthetic images do not estimate the error rate of everyday desktop captures.
+Real screenshots and indentation fidelity were not scored.
+
+**What still fails.** On the 48 unseen menus the trained first pass recovered 32 of 96 distinct shortcut
+strings exactly as whitespace-delimited tokens. The final merge retained 26. Stock recovered none. The
+trained build inserted no keyboard symbols on the 48 controls. On the 30 Russian images in the 120-region
+group, final CER rose from 0.452% to 0.698%, with 25 exact in both. Cyrillic and Latin look-alikes remain
+ambiguous in names and codes. The 26 Russian images in the 104-panel group improved from 2.117% to 1.357%.
+
+**Timing.** With diagnostics off, four warm file-mode passes in stock, trained, trained, stock order
+gave 972 captures per build. All 1,944 results used both engines and matched the scored text. Median total
+recognition was 64.32 → 65.14 ms, p90 was 88.42 → 92.94 ms, and median helper time was 36.52 → 36.22 ms.
+One trained run took 606 ms on a capture where Vision alone took 606 ms. Startup, region selection and
+clipboard delivery are excluded. The profile adds about 17 MiB to the app bundle.

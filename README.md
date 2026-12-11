@@ -14,9 +14,10 @@
 | **Accurate** | **1.81 %** character error rate, against 3.17 % for Apple Vision alone | mean over 119 held-out synthetic screenshots, whitespace ignored: 43 % lower |
 | **Light** | **4-5 MB, 0 % CPU, 0 wake-ups** while idle | menu-bar icon hidden; about 9 MB with the icon shown (the default). The app is 1.9 MB |
 
-<sub>Speed and memory: MacBook Pro, Apple M5 Max, macOS 27.2.1, release build. Accuracy: an internal benchmark on synthetic
-screenshots with machine-generated ground truth; its corpus is not published, and Apple Vision alone was the better reader
-on 37 of the 119. How everything was measured, and what was not: <a href="docs/benchmarks.md">docs/benchmarks.md</a>.</sub>
+<sub>These figures predate adaptive contrast, bidirectional merging and optional local model training. Speed and memory were measured on a MacBook Pro,
+Apple M5 Max, macOS 27.2.1, release build. Accuracy came from an unpublished synthetic corpus where Apple Vision alone
+did better on 37 of 119 images. See the <a href="docs/benchmarks.md#adaptive-contrast-and-bidirectional-merging">new
+before-and-after measurements</a>.</sub>
 
 **[Install](#install)** · [First run](#first-run-and-permissions) · [Daily use](#daily-use) ·
 [How it works](#how-it-works) · [Measurements](docs/benchmarks.md) · [Reference](docs/reference.md) ·
@@ -29,7 +30,7 @@ English and know the Ukrainian letters too; Apple Vision runs with ru-RU + en-US
 
 ### Fast
 
-Both engines read the same pixels at the same time, so a capture costs what the slower engine costs: Apple Vision took
+Both engines start with the same pixels at the same time. In the original benchmark, Apple Vision took
 118 ms (median), RapidOCRLite 68 ms, and merging the two readings 0.6 ms. Per image that is a median of 119 ms, p90
 145 ms and a worst case of 160 ms over 48 runs, on images that are mostly whole Retina screens of 5.1-5.9 megapixels,
 larger than a typical region capture. One real capture through the shortcut (892 characters) took 137.4 ms.
@@ -41,11 +42,17 @@ not timed separately. [Speed details](docs/benchmarks.md#speed)
 
 ### Accurate
 
-Every capture is read twice, by RapidOCRLite and by Apple Vision, and a fixed set of rules (`hybrid_B.py`: plain
-rules, not a model) merges the two readings. Where the engines disagree it repairs Cyrillic/Latin look-alike letters,
+RapidOCRLite and Apple Vision each read the capture. For faint text, RapidOCRLite can read a higher-contrast copy
+once more. The helper combines their detections and passes them to the frozen rules in `hybrid_B.py`.
+Where the engines disagree the merge repairs Cyrillic/Latin look-alike letters,
 digit/letter twins such as 0/O, dash variants, braces and the spacing around punctuation.
 
-On 119 held-out synthetic screenshots the merge had a mean character error rate of 1.81 % (whitespace ignored),
+An optional [screen-text profile](training/README.md) fine-tunes RapidOCRLite’s line detector and recognizer for
+English, Russian, Ukrainian, code and keyboard legends. Its output vocabulary adds ⌘ ⇧ ⌃ ⌥ ⇥ ↩ ⌫ ⎋. Across 486
+synthetic captures, including development images and unusually many keyboard menus, mean character error in the
+final text went from 2.37% to 1.16%. Some images got worse. See the [breakdown and limitations](docs/benchmarks.md#local-screen-text-profile).
+
+On 119 held-out synthetic screenshots the original merge had a mean character error rate of 1.81 % (whitespace ignored),
 against 2.32 % for RapidOCRLite alone and 3.17 % for Apple Vision alone. It copied 94.9 % of the links, e-mail
 addresses, hashes and file paths exactly, against 91.7 % and 90.2 %. It is not better everywhere: Apple Vision alone
 was the better reader on 37 of the 119 screenshots, and the medians are closer (1.146 % against 1.481 %). The
@@ -60,8 +67,9 @@ captures, 2-3 threads, 0.0 % CPU and 0 wake-ups over a 5 s sample, no timers. Wi
 about 9 MB.
 
 Everything heavy lives in worker processes that start with a capture and exit 30 s (default) after the last one: an
-engine worker of about 26 MB and a Python helper of about 118 MB. The app is a 1.14 MB executable in a 1.9 MB bundle
-with zero SwiftPM dependencies; the Python environment is created separately and is not counted in that. For scale,
+engine worker of about 26 MB and a Python helper of about 118 MB in the original measurement. The Swift executable
+has zero SwiftPM dependencies. The stock bundle is about 1.9 MiB. A locally trained bundle includes about 17 MiB
+of model files. The Python environment is created separately. For scale,
 the earlier single-process design of this same app kept about 167 MB resident for as long as it ran.
 [Footprint details](docs/benchmarks.md#background-footprint)
 
@@ -86,6 +94,12 @@ mkdir -p ~/Applications
 ditto "build/Leo Snip.app" ~/Applications/"Leo Snip.app"
 open ~/Applications/"Leo Snip.app"
 ```
+
+**Optional local training.** After setting up the Python environment, run `training/fit.sh` and rebuild with
+`scripts/build.sh`. The build automatically includes an exported `build/ocr-model/` when present. To use the
+wheel’s original weights again, run `LEO_SNIP_MODEL_DIR=stock scripts/build.sh`. Training dependencies stay in a
+separate environment. Read the [training guide](training/README.md) and [model terms](#third-party-components)
+before creating or sharing a trained build.
 
 **What is downloaded.** The RapidOCRLite engine runs in a Python environment at
 `~/Library/Application Support/leo-snip/venv`. Creating it is the only network access Leo Snip needs: uv downloads a
@@ -211,16 +225,17 @@ agent (resident)    shortcut (Carbon RegisterEventHotKey)
 engine worker       -> "begin" to the Python helper: RapidOCRLite reads the PNG     helper = child of the worker
 (on demand)            Apple Vision reads the same PNG in the worker, concurrently
                                                     RecognizeTextRequest, .accurate, ru-RU + en-US
-                    -> "merge" to the helper with the Vision record
+                       optional contrast retry in the helper, using the same RapidOCRLite instance
+                    -> "merge" to the helper with the Vision record, select reading and fill layout gaps
                                                     hybrid_B.merge(rapid_record, vision_record)
                     -> HUD (worker); clipboard (agent, or the worker when the icon is hidden)
 agent               -> deletes the PNG
                     engineIdleSeconds (default 30 s) after the last capture: the worker and the helper exit
 ```
 
-**The engines.** RapidOCRLite runs its bundled "lite" detection and recognition models, the Indra OCR weights (see
-[Third-party components](#third-party-components)), in a Python helper; the weights are read from the wheel and
-nothing is downloaded at run time. Apple Vision runs in the Swift worker, always at the `.accurate` level; there is no
+**The engines.** RapidOCRLite runs Indra OCR in a Python helper. The stock build uses the weights in the wheel.
+A build with a local profile loads its verified model directory from the signed bundle. Both use the native
+RapidOCRLite runtime and work offline after setup. Apple Vision runs in the Swift worker at the `.accurate` level. There is no
 `.fast` fallback.
 
 **Small captures.** Given a small image (one line of a UI, a button), RapidOCRLite's detector returns one line as
@@ -229,8 +244,22 @@ reads an image, the helper pads any side shorter than 736 px up to 736 px by rep
 boxes back. An image of 736 px or more on both sides is passed on as it is, and Apple Vision always reads the capture
 itself. [What this was checked on](docs/benchmarks.md#small-captures).
 
-**The merge ("hybrid-B", `Resources/helper/hybrid_B.py`).** Plain rules, not a model. RapidOCRLite supplies rows and
-reading order. For each text unit both engines read, the merge picks the reading it trusts more, from RapidOCRLite's
+**Faint text.** The helper looks for low-contrast strokes on flat backgrounds. It can stretch the contrast in
+memory and run RapidOCRLite a second time while Vision reads the original. It compares both readings with Vision
+and keeps the original if the retry loses a reliable text region. There is no additional model or download.
+The [measurements and limits](docs/benchmarks.md#adaptive-contrast-and-bidirectional-merging) cover light and dark
+backgrounds, including very faint labels.
+
+**Letter-spaced text.** RapidOCRLite spells out a title set with wide letter spacing one letter at a time ("C O M I N
+G S O O N"), with letters lost or doubled, and the merge keeps RapidOCRLite's spacing. So before the merge, a unit
+that RapidOCRLite reads mostly as single characters while Apple Vision reads the same place as words gets Vision's
+text. Rows of real single characters (key caps, column letters, page numbers) stay as they are, because Vision reads
+those one by one too. [What this was checked on](docs/benchmarks.md#letter-spaced-text).
+
+**The merge ("hybrid-B", `Resources/helper/hybrid_B.py`).** RapidOCRLite supplies the initial rows and reading order.
+The helper keeps Rapid-only text and inserts credible Vision-only lines and cells into empty positions.
+It skips isolated symbols and overlapping detections. For each text unit both engines read, the merge picks
+the reading it trusts more, from RapidOCRLite's
 confidence and from which reading looks like screen text, then repairs single words and characters where the engines
 disagree: Cyrillic/Latin look-alikes, digit/letter twins such as 0/O, dash variants, braces, spacing around
 punctuation. A final pass fixes words that still mix scripts. Every rule is documented at the top of the file.
@@ -267,6 +296,8 @@ with `python -I -B` and starts for every burst of captures, so it never compiles
 - Small captures are outside the benchmark and were checked separately
   ([Small captures](docs/benchmarks.md#small-captures)). In a small capture, text at font sizes under about 11 px is
   still misread often, and very large letters (font sizes around 100 px) can gain stray characters.
+- Letter-spaced text is only as good as Apple Vision's reading of it: where Vision misreads it or spells it out too,
+  RapidOCRLite's letter-by-letter reading stays ([Letter-spaced text](docs/benchmarks.md#letter-spaced-text)).
 - Two engines cost memory during a burst: about 26 MB for the engine worker plus about 118 MB for the Python helper,
   on top of the agent, until `engineIdleSeconds` after the last capture. Set it lower to give that back sooner; the
   next burst then pays the engine start again (260-325 ms in file mode, plus launching the worker process).
@@ -287,8 +318,9 @@ with `python -I -B` and starts for every burst of captures, so it never compiles
 
 ## Third-party components
 
-Neither this repository nor the app bundle contains model weights or Python packages. The Python environment is
-installed on your Mac by uv from PyPI; nothing in it is redistributed by this project.
+The source tree and stock bundle exclude model weights and Python packages. An optional trained build includes
+a local copy of the models with the original license and a notice identifying the changes. The model export,
+training environments and checkpoints live under the ignored `build/` directory.
 
 - **Apple Vision** and the other Apple frameworks Leo Snip uses (listed under
   [Background footprint](docs/benchmarks.md#background-footprint)) are part of macOS; `/usr/sbin/screencapture` is a system tool.
@@ -305,8 +337,9 @@ installed on your Mac by uv from PyPI; nothing in it is redistributed by this pr
     derivatives of it;
   - requires attribution.
 
-  This is a summary, not legal advice. Read `LICENSE` and `NOTICE` in `site-packages/rapidocr/models/lite/` inside the
-  environment before you use Leo Snip at work.
+  Read the [pinned model license](https://github.com/RapidAI/RapidOCRLite/blob/v5.0.0a17/python/src/rapidocr/models/lite/LICENSE)
+  and `NOTICE` before using Leo Snip at work or distributing it. A trained build also carries these files under
+  `Contents/Resources/helper/screen-model/`.
 - **Other Python packages** (`numpy`, `pillow`, `pyyaml`, `requests`, `tqdm`, `certifi`, `charset-normalizer`, `idna`
   and `urllib3`) are installed by uv under their own licences and are not redistributed here.
 

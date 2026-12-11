@@ -1,0 +1,160 @@
+Could you move the review to Thursday?
+The draft looks clearer after that last edit.
+I left a short note beside the chart.
+Let's keep the title and shorten the subtitle.
+We can discuss the remaining details tomorrow.
+This screenshot shows the old menu.
+Please send the updated layout when it's ready.
+The numbers match, but the labels are reversed.
+I think the first option reads more naturally.
+Thanks, that explains the missing row.
+The afternoon slot still works for me.
+There should be enough room for one more column.
+I'll check the wording after lunch.
+A small delay is fine; accuracy matters here.
+The reply arrived before I finished typing.
+Could we use a quieter notification sound?
+That's the version I meant to share.
+We need a clearer example for new readers.
+The second paragraph repeats the opening.
+Let's leave this question open for now.
+The button becomes available after saving.
+Your changes are stored on this device.
+Choose a folder for the exported images.
+No matching documents were found.
+The preview will refresh in a few seconds.
+Drag a corner to adjust the capture area.
+Select a language before continuing.
+The current selection contains three pages.
+This shortcut is already assigned.
+Keep the original file beside the edited copy.
+The connection was restored automatically.
+Your session will remain active in this window.
+There are unsaved notes in the editor.
+Use the search field to narrow the results.
+The file name contains an unsupported symbol.
+Move this item to the shared collection.
+The download paused while the computer slept.
+A newer revision is available for comparison.
+The selected text has been copied.
+You can change this preference later.
+The morning light reached the empty platform.
+A narrow path led behind the old library.
+The exhibition combines photographs and letters.
+Rain softened the outlines of the distant hills.
+The café opened earlier than usual that day.
+Each chapter follows a different neighbourhood.
+A handwritten sign marked the temporary entrance.
+The museum keeps its smallest objects upstairs.
+The final scene leaves the question unanswered.
+Visitors stopped to examine the faded map.
+The garden changed colour during the evening.
+A short footnote adds an unexpected detail.
+The article separates observations from estimates.
+Local volunteers helped restore the wooden bridge.
+The city grew around a crossing of two rivers.
+One surviving sketch shows the original façade.
+The archive includes several unfinished interviews.
+A quiet courtyard connects the two buildings.
+The speaker paused before the final sentence.
+The revised edition includes a new afterword.
+The request timed out before the upload finished.
+The cache still contains yesterday's response.
+A missing header caused the parser to stop.
+The server returned a valid but empty payload.
+The log records the retry, not the original error.
+This setting applies only to newly created projects.
+The worker handles one image at a time.
+The queue drained once the connection recovered.
+The value is rounded for display only.
+The migration keeps the existing identifiers.
+The client reconnects after a brief network outage.
+The parser accepts both spaces and tabs.
+The fallback preserves the original reading order.
+The timestamp uses the device's local time zone.
+The response contains a duplicate attachment.
+The export includes comments but omits archived items.
+The index updates after the transaction completes.
+The warning appears when the directory is read-only.
+The process exits cleanly after the final request.
+The revised query avoids scanning the whole table.
+We should compare the same reporting periods.
+The forecast assumes a steady renewal rate.
+The budget includes support and maintenance.
+This estimate excludes one-time setup expenses.
+The smaller plan covers our current workload.
+The invoice lists the adjustment separately.
+The team needs a named owner for this decision.
+We have enough evidence to schedule a pilot.
+The proposal leaves room for seasonal demand.
+Revenue rose while average order size stayed flat.
+The review should distinguish cost from cash flow.
+The latest figures include late submissions.
+The agreement starts after the trial period.
+The deadline depends on the supplier's confirmation.
+The monthly total differs from the rolling average.
+A shared checklist would reduce repeated questions.
+The revised scope fits within the existing budget.
+The first milestone is ready for acceptance.
+The report groups expenses by business activity.
+Let's record the assumption beside the estimate.
+Could the border be a little less prominent?
+The text blends into the background at this size.
+The icon needs more space on its right side.
+The narrow layout wraps the label onto two lines.
+The empty state should explain the next action.
+The tooltip covers the control beneath it.
+The selected tab needs a stronger visual cue.
+The dialog fits, but its footer is clipped.
+The heading aligns with the first text column.
+This shade works better against a warm background.
+The preview looks sharper at normal scale.
+The form should retain values after an error.
+The list jumps when the image finishes loading.
+The search result should show a short excerpt.
+The illustration draws attention away from the title.
+The active filter remains visible while scrolling.
+The compact view hides the secondary description.
+The menu closes as soon as the choice is applied.
+The dark theme needs a softer divider.
+The confirmation message disappears too quickly.
+A naïve estimate missed the cost of retries.
+The résumé arrived as a scanned attachment.
+The note says “keep both versions” in the margin.
+Is this the final draft—or just the latest one?
+The price changed from £18 to £21 per seat.
+The receipt shows €42.50 before the discount.
+The sample covers roughly 1/3 of the collection.
+A 90° turn makes the diagram easier to read.
+The measured difference was less than 0.5%.
+The acceptable range is 12–18 minutes.
+The label includes an ampersand: research & design.
+The ratio remained close to 3:2 throughout.
+The author added an asterisk after the claim.*
+The arrow points from input -> output.
+The result is approximate, with a ±2% margin.
+The reference uses the ligature œ in one name.
+Please keep the apostrophe in “don't”.
+The title uses an en dash between the dates.
+The path includes a literal underscore.
+The closing bracket belongs to the quoted text.
+I can reproduce it only after reopening the panel.
+The issue disappears when the window is wider.
+The first click selects; the second opens the item.
+The screenshot is cropped a few pixels too low.
+The attachment contains both a table and a chart.
+A slow response doesn't necessarily mean a failure.
+The warning remained after the problem was fixed.
+The old bookmark points to an archived page.
+The smallest sample gives the least stable result.
+We should preserve the punctuation in the source.
+The correction improves names but harms short labels.
+The confidence score is lower on pale text.
+The baseline uses the same image dimensions.
+The retry helped only on a few difficult lines.
+The example mixes English text with an API name.
+Please keep blank lines between the paragraphs.
+The final sentence continues on the next page.
+The image contains a faint underline beneath the link.
+The selected region includes part of the window shadow.
+We can stop once the agreed checks are complete.
