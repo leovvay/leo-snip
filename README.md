@@ -79,7 +79,8 @@ Leo Snip is built from source. You need:
 ```sh
 git clone https://github.com/leovvay/leo-snip.git
 cd leo-snip
-scripts/build.sh                  # builds build/Leo Snip.app (release, arm64, ad-hoc signed)
+scripts/make-signing-identity.sh  # optional, once: later rebuilds keep their Screen Recording grant (see below)
+scripts/build.sh                  # builds build/Leo Snip.app (release, arm64)
 scripts/setup-venv.sh             # optional: create the Python environment now and see any error here
 mkdir -p ~/Applications
 ditto "build/Leo Snip.app" ~/Applications/"Leo Snip.app"
@@ -130,10 +131,19 @@ same warm-up runs again after a macOS update, or after a warm-up that failed.
 Snip needs neither Accessibility nor Input Monitoring. "Launch at Login" goes through `SMAppService` and may need
 approval in the Login Items pane of System Settings > General.
 
-**After every rebuild.** The app is signed ad hoc (`codesign -s -`, no keychain identity), so each build has a new
-code hash and macOS asks for Screen Recording again. Remove the stale "Leo Snip" entry under Privacy & Security >
-Screen & System Audio Recording, or run `tccutil reset ScreenCapture local.leovvay.leosnip`, then grant it again and
-reopen the app.
+**After every rebuild.** By default the app is signed ad hoc (`codesign -s -`, no keychain identity), so each build
+has a new code hash and macOS asks for Screen Recording again. Remove the stale "Leo Snip" entry under Privacy &
+Security > Screen & System Audio Recording, or run `tccutil reset ScreenCapture local.leovvay.leosnip`, then grant it
+again and reopen the app.
+
+**Keeping the grant across rebuilds.** Run `scripts/make-signing-identity.sh` once. It creates a self-signed
+code-signing certificate ("Leo Snip Local Signing") in a keychain of its own and puts that keychain's password into
+your login keychain; `scripts/build.sh` then signs with it, without a dialog. macOS identifies such a build by the
+bundle id and the certificate instead of the code hash, so Screen Recording is granted once more, to the first build
+signed this way, and later builds keep it. The price: anything that runs as you can sign with that certificate, and a
+program signed with it under Leo Snip's bundle id gets Leo Snip's Screen Recording grant. The certificate is trusted
+by nothing and does not get the app past Gatekeeper on another Mac. `LEO_SNIP_SIGN_IDENTITY=- scripts/build.sh` makes
+an ad-hoc build anyway; the script's last lines say how to remove the identity.
 
 **Status line "Helper error — Vision only".** RapidOCRLite could not start; captures still work, with Apple Vision's
 text alone. The menu gives no reason; the log does. The usual cause is the environment step: uv not at
@@ -248,7 +258,8 @@ with `python -I -B` and starts for every burst of captures, so it never compiles
 ## Known limits
 
 - macOS 26 or later on Apple Silicon only; arm64 build; source only, no notarized binary release.
-- Ad-hoc signed: every rebuild asks for Screen Recording again.
+- Ad-hoc signed by default: every rebuild asks for Screen Recording again, unless you create the local signing
+  identity ([First run and permissions](#first-run-and-permissions)).
 - Apple Vision's languages are fixed at ru-RU + en-US. Other languages and scripts were not measured.
 - Accuracy was measured on synthetic screenshots only. Error rates are higher on terminals (3.82 %), code editors
   (2.93 %), monospace text (3.22 %) and dark themes (2.61 %); Apple Vision alone did better than the merge on 37 of
